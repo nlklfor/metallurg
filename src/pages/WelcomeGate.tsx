@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import Seo from "@/components/seo/Seo";
 
-// QR gate /gate/mtl-ch-ua (design file: Gate-D / Gate-M). Same boot log, 3D
+// QR gate /gate/mtl-ua (old QR codes use /gate/mtl-ch-ua, redirected) (design file: Gate-D / Gate-M). Same boot log, 3D
 // chrome logo and links as before; new layout: log + progress left, logo and
 // ENTER_ARCHIVE centre, nodes right (stacked on phones). Exit keeps the old
 // glitch (.gate-root--exit in index.css).
@@ -144,7 +144,7 @@ export default function WelcomeGate() {
         {/* ─── Boot log + progress ─── */}
         <div className="flex flex-col gap-5 lg:gap-7">
           <div className="flex justify-between text-[10px] tracking-[0.15em] text-gray-500 lg:justify-start">
-            <span>/GATE/MTL-CH-UA</span>
+            <span>/GATE/MTL-UA</span>
             <span className="lg:ml-2">// v2.6</span>
           </div>
           <div

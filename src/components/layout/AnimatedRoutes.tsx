@@ -78,13 +78,15 @@ export default function AnimatedRoutes() {
           }
         />
         <Route
-          path="/gate/mtl-ch-ua"
+          path="/gate/mtl-ua"
           element={
             <Page>
               <WelcomeGate />
             </Page>
           }
         />
+        {/* Old QR codes point here; vercel.json also redirects it server-side. */}
+        <Route path="/gate/mtl-ch-ua" element={<Navigate to="/gate/mtl-ua" replace />} />
         <Route
           path="/inventory"
           element={

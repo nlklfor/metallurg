@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/gate/mtl-ch-ua",
+      "destination": "/gate/mtl-ua",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/sitemap.xml",
