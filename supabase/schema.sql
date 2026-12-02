@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-11-25, after migration 20261125120100_bot_db_role.
+-- Snapshot taken 2026-12-01, after migration 20261201120000_order_tracker_widget.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -119,6 +119,7 @@ create table public.orders (
   np_document_ref text,                -- NP InternetDocument Ref of the created TTN
   customer_chat_id bigint,             -- Telegram chat subscribed to status updates (bot)
   notified_state text,                 -- last "<status>|<ttn>" the bot sent to that chat
+  customer_widget_message_id bigint,   -- Telegram live tracker widget message in that chat
   constraint orders_pkey primary key (id),
   constraint orders_order_number_key unique (order_number)
 );
@@ -371,7 +372,7 @@ create role metallurg_bot login noinherit;
 grant usage on schema public to metallurg_bot;
 grant select on public.products to metallurg_bot;
 grant select on public.orders to metallurg_bot;
-grant update (customer_chat_id, notified_state) on public.orders to metallurg_bot;
+grant update (customer_chat_id, notified_state, customer_widget_message_id) on public.orders to metallurg_bot;
 grant select, insert, update on public.bot_users to metallurg_bot;
 grant select, insert, update on public.bot_state to metallurg_bot;
 

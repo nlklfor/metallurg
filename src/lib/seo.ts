@@ -68,7 +68,7 @@ export const ROUTE_META: Record<string, PageMeta> = {
     description: "Objects you have selected.",
     index: false,
   },
-  "/gate/mtl-ch-ua": {
+  "/gate/mtl-ua": {
     title: "METALLURG™",
     description: DEFAULT_META.description,
     index: false,

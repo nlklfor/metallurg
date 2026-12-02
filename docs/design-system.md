@@ -32,7 +32,7 @@ Theme rule: ARCHIVE pages (inventory, loadout, orders, contact, about) are light
 - **Letter-spacing tops out at 0.15em** for small caps labels (0.2–0.3em only on a few big buttons and the 404 eyebrow). The old 0.3–0.4em tracking is gone.
 - **Less text.** One sentence under a page title. No helper lines that repeat what a control already says.
 - **Product cards:** photo, PRE_ORDER/NEW tag (no border), name, price. Sizes appear only in the hover strip. No "units left"/LAST_N labels anywhere (cards, product page, cart; the cart shows `MAX_QTY` at the limit). Archived items show the price struck through.
-- **No Zürich.** Coordinates and nodes are Kyiv only (`50.4501° N, 30.5234° E`). The gate URL `/gate/mtl-ch-ua` stays because it's printed on QR codes.
+- **No Zürich.** Coordinates and nodes are Kyiv only (`50.4501° N, 30.5234° E`). The gate lives at `/gate/mtl-ua`; the old `/gate/mtl-ch-ua` from printed QR codes redirects to it (`vercel.json` + `AnimatedRoutes`).
 
 ### 0.2 Page header pattern
 

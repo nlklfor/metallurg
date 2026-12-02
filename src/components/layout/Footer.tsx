@@ -55,7 +55,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-rule-dark pt-4 text-[10px] tracking-[0.15em] text-dim-dark">
-          © 2026 METALLURG™ // KYIV ↔ ZÜRICH
+          © 2026 METALLURG™ // KYIV
         </div>
       </div>
     </footer>

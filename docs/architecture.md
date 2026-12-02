@@ -77,7 +77,7 @@ All routes are wrapped in `<PageTransition>` (shared fade/slide-up) and rendered
 | Path                                | Page                 | Purpose                                                                     |
 | ----------------------------------- | -------------------- | --------------------------------------------------------------------------- |
 | `/`                                 | `App.tsx`            | Landing/splash — video background, brand reveal, nav buttons                |
-| `/gate/mtl-ch-ua`                   | `WelcomeGate.tsx`    | Standalone "boot sequence" terminal splash with 3D logo (see §7)            |
+| `/gate/mtl-ua`                      | `WelcomeGate.tsx`    | Standalone "boot sequence" terminal splash with 3D logo (see §7)            |
 | `/inventory`                        | `Shop.tsx`           | Product listing/catalog                                                     |
 | `/product/:slug`                    | `ProductDetails.tsx` | Single product page                                                         |
 | `/loadout` (`/cart` redirects here) | `Cart.tsx`           | Cart / bag                                                                  |
@@ -117,7 +117,7 @@ Currency: all prices are stored/entered in UAH. `useCurrencyStore` + `convertPri
 
 ## 7. Notable functionality
 
-- **Welcome gate (`WelcomeGate.tsx`)** — a standalone boot-sequence screen at `/gate/mtl-ch-ua` with a scripted terminal log (`BOOT_LINES`), a rotating 3D GLB logo (`@google/model-viewer`), CRT scanline + grain overlays, and a glitch transition out. It's a standalone landing page, not an access gate.
+- **Welcome gate (`WelcomeGate.tsx`)** — a standalone boot-sequence screen at `/gate/mtl-ua` (old QR codes at `/gate/mtl-ch-ua` redirect there) with a scripted terminal log (`BOOT_LINES`), a rotating 3D GLB logo (`@google/model-viewer`), CRT scanline + grain overlays, and a glitch transition out. It's a standalone landing page, not an access gate.
 - **Checkout (`CheckoutModal` + `useCheckout`)** — multi-step modal (form → submitting → success/error), zone-conditional fields (city + Nova Poshta branch only for `Ukraine`), POSTs to the `create-order` edge function, which re-prices the items server-side, decrements stock and inserts the order via the `create_order()` RPC, and sends the owner a Telegram alert. On success, offers a downloadable PDF receipt (`ReceiptDownloadLink` → lazy-loaded `@react-pdf/renderer` document, kept out of the main bundle via `lazy()`/`Suspense`).
 - **Order tracking (`TrackModal` + `useTrackOrder` + `NpTrackingPanel` + `useNpTracking`)** — customer enters the 6-character code (normalised by `trackUtils`; recent codes remembered in localStorage); the modal shows the status pipeline (`TrackStep`, active step breathes). If the order has a Nova Poshta TTN, `NpTrackingPanel` draws the route between city nodes (`uaCities.ts`) on darkened OSM tiles, with the TTN and name masked.
 - **Reviews feed** also includes `ARCHIVE_REVIEWS` (`lib/constants/archiveReviews.ts`, photos in `public/reviews/`), real Instagram reviews with their real dates.
