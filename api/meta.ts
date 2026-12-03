@@ -48,13 +48,17 @@ async function resolve(path: string): Promise<Resolved> {
   const m = path.match(/^\/product\/([^/]+)$/);
   if (m) {
     const slug = decodeURIComponent(m[1]);
+    // /product/drop-<id> = a DECLASSIFIED drop link. Before T-0 the public key
+    // can't read the row at all, so "nothing found" means "still classified".
+    const dropId = slug.startsWith("drop-") ? slug.slice(5) : null;
+    const filter = dropId
+      ? `id=eq.${encodeURIComponent(dropId)}`
+      : `slug=eq.${encodeURIComponent(slug)}`;
     try {
       const [p] = await selectProducts(
-        `select=name,slug,description,price,image_url,stock_status,sku,category,condition,created_at,drop_at&slug=eq.${encodeURIComponent(
-          slug
-        )}&limit=1`
+        `select=name,slug,description,price,image_url,stock_status,sku,category,condition,created_at,drop_at&${filter}&limit=1`
       );
-      if (p && p.drop_at && Date.parse(p.drop_at) > Date.now()) {
+      if ((dropId && !p) || (p && p.drop_at && Date.parse(p.drop_at) > Date.now())) {
         // DECLASSIFIED drop before T-0: no name, photo or price in link previews.
         const meta = {
           title: "Classified object — METALLURG™",

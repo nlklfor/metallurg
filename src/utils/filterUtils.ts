@@ -1,4 +1,5 @@
 import type { FilterOptions, ProductType } from "@/interfaces";
+import { isClassified } from "@/utils/drop";
 
 type Category = NonNullable<ProductType["category"]>;
 
@@ -62,6 +63,7 @@ export function getCatalogFacets(products: ProductType[]): CatalogFacets {
   let max = 0;
 
   for (const p of products) {
+    if (isClassified(p.drop_at)) continue; // placeholder: no price or sizes yet
     if (p.price < min) min = p.price;
     if (p.price > max) max = p.price;
     if (isArchived(p)) continue;
@@ -86,6 +88,10 @@ export function filterProducts(
   if (!filters) return products;
 
   const filtered = products.filter((product) => {
+    if (isClassified(product.drop_at)) {
+      // Upcoming drop: no price or sizes to filter on; only the category counts.
+      return !filters.category || product.category === filters.category;
+    }
     if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1])
       return false;
     if (filters.category && product.category !== filters.category) return false;

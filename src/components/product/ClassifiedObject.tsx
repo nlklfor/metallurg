@@ -1,8 +1,7 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
-import Redacted from "@/components/product/Redacted";
+import CipherField from "@/components/product/CipherField";
 import Seo from "@/components/seo/Seo";
 import { EASE_MTL } from "@/lib/motion";
 import { formatCountdown, formatDropStamp, notifyMeUrl, redact } from "@/utils/drop";
@@ -10,9 +9,8 @@ import type { ProductType } from "@/interfaces";
 
 // DECLASSIFIED drop page (product page before T-0). Photo behind redaction
 // bars, name blacked out, countdown, NOTIFY_ME through the Telegram bot.
-// At T-0 `revealing` plays the reveal, then the parent shows the real page.
-
-const REVEAL_MS = 1700;
+// At T-0 `revealing` decrypts the cipher field into the real photo (fetched at
+// T-0), then onRevealed() lets the parent show the real page.
 
 export default function ClassifiedObject({
   product,
@@ -25,11 +23,8 @@ export default function ClassifiedObject({
   revealing: boolean;
   onRevealed: () => void;
 }) {
-  useEffect(() => {
-    if (!revealing) return;
-    const id = setTimeout(onRevealed, REVEAL_MS);
-    return () => clearTimeout(id);
-  }, [revealing, onRevealed]);
+  const photo = product.image_url?.[0];
+  const phase = !revealing ? "locked" : photo ? "open" : "decrypting";
 
   const category = product.category ? product.category.toUpperCase() : "OBJECT";
 
@@ -53,23 +48,14 @@ export default function ClassifiedObject({
 
       <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-8 px-4 pb-16 sm:px-8 md:px-12 lg:grid-cols-2 lg:gap-16 lg:pb-24">
         <div className="relative lg:sticky lg:top-[88px] lg:self-start">
-          <Redacted
-            src={product.image_url?.[0]}
+          <CipherField
+            phase={phase}
+            src={photo}
             alt={product.name}
-            revealing={revealing}
+            cell={16}
+            onDone={onRevealed}
             className="aspect-square border border-rule-dark"
           />
-          <AnimatePresence>
-            {revealing && (
-              <motion.div
-                aria-hidden="true"
-                initial={{ opacity: 0.9 }}
-                animate={{ opacity: 0 }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="pointer-events-none absolute inset-0 bg-paper mix-blend-difference"
-              />
-            )}
-          </AnimatePresence>
         </div>
 
         <section className="flex flex-col gap-6" aria-live="polite">

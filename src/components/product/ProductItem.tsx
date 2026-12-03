@@ -5,7 +5,8 @@ import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
 import { availableSizes, compareSizes } from "@/utils/filterUtils";
 import { dropTime, formatCountdown, isClassified, redact } from "@/utils/drop";
 import { useNow } from "@/hooks/useNow";
-import Redacted from "@/components/product/Redacted";
+import CipherField from "@/components/product/CipherField";
+import { DROP_SLUG_PREFIX } from "@/api/products";
 
 interface ProductItemProps {
   product: ProductType;
@@ -18,7 +19,9 @@ interface ProductItemProps {
 // ARCHIVED: stamped, greyed, not clickable.
 export default function ProductItem({ product, variant = "light" }: ProductItemProps) {
   const now = useNow(isClassified(product.drop_at));
-  if (isClassified(product.drop_at, now)) {
+  // A placeholder (drop-<id>) stays redacted even after T-0: the real data is
+  // only fetched on the product page.
+  if (isClassified(product.drop_at, now) || product.slug.startsWith(DROP_SLUG_PREFIX)) {
     return <ClassifiedCard product={product} variant={variant} now={now} />;
   }
   return <OpenCard product={product} variant={variant} />;
@@ -42,7 +45,7 @@ function ClassifiedCard({ product, variant, now }: ProductItemProps & { now: num
             : "border-rule text-ink hover:border-ink"
         )}
       >
-        <Redacted src={product.image_url[0]} alt={product.name} className="aspect-square" />
+        <CipherField className="aspect-square" cell={13} />
         <div
           className={cn(
             "flex flex-1 flex-col gap-1.5 border-t p-2.5 sm:gap-2 sm:px-4 sm:py-3.5",
@@ -53,10 +56,16 @@ function ClassifiedCard({ product, variant, now }: ProductItemProps & { now: num
             <span className="sr-only">Classified object</span>
             <span aria-hidden="true">{redact(product.name.slice(0, 32))}</span>
           </h3>
-          <span className="mt-auto flex items-baseline gap-1.5 text-[12px] font-semibold tabular-nums sm:text-[14px]">
-            <span className="text-[10px] font-normal tracking-[0.15em] text-dim">T-</span>
-            {formatCountdown(left)}
-          </span>
+          {left > 0 ? (
+            <span className="mt-auto flex items-baseline gap-1.5 text-[12px] font-semibold tabular-nums sm:text-[14px]">
+              <span className="text-[10px] font-normal tracking-[0.15em] text-dim">T-</span>
+              {formatCountdown(left)}
+            </span>
+          ) : (
+            <span className="mt-auto text-[12px] font-semibold tracking-[0.12em] text-[#15803D] sm:text-[13px]">
+              DECLASSIFIED →
+            </span>
+          )}
         </div>
       </article>
     </Link>
@@ -116,8 +125,8 @@ function OpenCard({ product, variant = "light" }: ProductItemProps) {
         </div>
 
         {isArchived && (
-          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[8deg] border-2 border-ink bg-paper px-2 py-1 text-[10px] font-bold tracking-[0.15em] text-ink sm:px-3.5 sm:py-1.5 sm:text-[13px] sm:tracking-[0.15em]">
-            ARCHIVED
+          <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[11px] font-bold tracking-[0.15em] text-ink sm:text-[13px]">
+            [ ARCHIVED ]
           </span>
         )}
 
