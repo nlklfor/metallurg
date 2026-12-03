@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
     const productIds = [...new Set(body.items.map((i) => i.product_id))];
     const { data: products, error: productsError } = await supabase
       .from("products")
-      .select("id, name, price, weight, stock_status, size_stock, quantity, image_url")
+      .select("id, name, price, weight, stock_status, size_stock, quantity, image_url, drop_at")
       .in("id", productIds);
 
     if (productsError || !products || products.length !== productIds.length) {
@@ -271,6 +271,13 @@ Deno.serve(async (req: Request) => {
       if (!product || product.stock_status === "out_of_stock") {
         return new Response(
           JSON.stringify({ error: "OUT_OF_STOCK", product_id: item.product_id }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // DECLASSIFIED drop: not for sale before drop_at, whatever the browser says.
+      if (product.drop_at && Date.parse(product.drop_at) > Date.now()) {
+        return new Response(
+          JSON.stringify({ error: "NOT_RELEASED", product_id: item.product_id }),
           { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

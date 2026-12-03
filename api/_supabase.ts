@@ -12,6 +12,8 @@ export interface ProductRow {
   category: string | null;
   condition: string | null;
   created_at: string;
+  /** DECLASSIFIED drop time; classified (hidden) before it. */
+  drop_at?: string | null;
 }
 
 const env = (key: string) =>

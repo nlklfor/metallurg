@@ -19,6 +19,8 @@ export interface ProductType {
   box?: string;
   sku?: string;
   category?: "apparel" | "footwear" | "accessories" | null;
+  /** DECLASSIFIED drop: until this time the object is classified (utils/drop.ts). */
+  drop_at?: string | null;
 }
 
 export interface ProductImageSliderProps {

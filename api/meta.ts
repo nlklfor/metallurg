@@ -50,10 +50,26 @@ async function resolve(path: string): Promise<Resolved> {
     const slug = decodeURIComponent(m[1]);
     try {
       const [p] = await selectProducts(
-        `select=name,slug,description,price,image_url,stock_status,sku,category,condition,created_at&slug=eq.${encodeURIComponent(
+        `select=name,slug,description,price,image_url,stock_status,sku,category,condition,created_at,drop_at&slug=eq.${encodeURIComponent(
           slug
         )}&limit=1`
       );
+      if (p && p.drop_at && Date.parse(p.drop_at) > Date.now()) {
+        // DECLASSIFIED drop before T-0: no name, photo or price in link previews.
+        const meta = {
+          title: "Classified object — METALLURG™",
+          description: "This object is classified until its drop. Get a Telegram alert at T-0.",
+          index: false,
+        };
+        return {
+          status: 200,
+          meta,
+          image: absoluteUrl(DEFAULT_OG_IMAGE),
+          type: "website",
+          jsonLd: [],
+          bodyText: meta.description,
+        };
+      }
       if (p) {
         const meta = productMeta(p);
         return {

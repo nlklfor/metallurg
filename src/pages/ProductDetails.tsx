@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -24,6 +24,9 @@ import { cn } from "@/lib/utils";
 import Seo from "@/components/seo/Seo";
 import { breadcrumbJsonLd, productJsonLd, productMeta } from "@/lib/seo";
 import type { ProductType } from "@/interfaces";
+import ClassifiedObject from "@/components/product/ClassifiedObject";
+import { useNow } from "@/hooks/useNow";
+import { dropTime, isClassified } from "@/utils/drop";
 
 // Object page (design file: Object-D / Object-M / ObjectStates).
 // Dark "object" theme. Desktop: gallery left, 520px panel right.
@@ -108,6 +111,19 @@ function NotFound({ error }: { error?: string | null }) {
 
 function ProductDetailsContent({ slug }: { slug: string }) {
   const { product, isLoading, error } = useProductDetails(slug || undefined);
+
+  // DECLASSIFIED drop: classified until drop_at; if the page is open at T-0
+  // the reveal plays before the real page appears.
+  const now = useNow(isClassified(product?.drop_at));
+  const classified = isClassified(product?.drop_at, now);
+  const [revealing, setRevealing] = useState(false);
+  const [prevClassified, setPrevClassified] = useState(classified);
+  if (prevClassified !== classified) {
+    setPrevClassified(classified);
+    if (prevClassified && !classified) setRevealing(true);
+  }
+  const endReveal = useCallback(() => setRevealing(false), []);
+
   const currency = useCurrencyStore((s) => s.currency);
   const items = useCartStore((s) => s.items);
   const addToCart = useCartStore((s) => s.addToCart);
@@ -162,6 +178,18 @@ function ProductDetailsContent({ slug }: { slug: string }) {
           index={false}
         />
         <NotFound error={error} />
+      </Shell>
+    );
+
+  if (classified || revealing)
+    return (
+      <Shell>
+        <ClassifiedObject
+          product={product}
+          msLeft={(dropTime(product.drop_at) ?? now) - now}
+          revealing={revealing}
+          onRevealed={endReveal}
+        />
       </Shell>
     );
 

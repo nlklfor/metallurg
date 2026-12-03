@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-12-01, after migration 20261201120000_order_tracker_widget.
+-- Snapshot taken 2026-12-02, after migration 20261202120000_declassified_drops.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -92,8 +92,19 @@ create table public.products (
   category public.product_category,
   sku text,
   size_stock jsonb default '{}'::jsonb, -- {"42": 2, "43": 1}
+  drop_at timestamp with time zone,    -- DECLASSIFIED drop: classified (redacted, not for sale) before it
   constraint products_pkey primary key (id)
 );
+
+-- Telegram chats waiting for a drop (NOTIFY_ME in the bot).
+create table public.drop_subscriptions (
+  product_id uuid not null references public.products (id) on delete cascade,
+  chat_id bigint not null,
+  created_at timestamp with time zone not null default now(),
+  notified_at timestamp with time zone,
+  constraint drop_subscriptions_pkey primary key (product_id, chat_id)
+);
+create index drop_subscriptions_pending_idx on public.drop_subscriptions (product_id) where notified_at is null;
 
 create table public.orders (
   id uuid default gen_random_uuid() not null,
@@ -375,6 +386,7 @@ grant select on public.orders to metallurg_bot;
 grant update (customer_chat_id, notified_state, customer_widget_message_id) on public.orders to metallurg_bot;
 grant select, insert, update on public.bot_users to metallurg_bot;
 grant select, insert, update on public.bot_state to metallurg_bot;
+grant select, insert, update on public.drop_subscriptions to metallurg_bot;
 
 
 -- ─── Row Level Security ──────────────────────────────────────────────────────
@@ -383,6 +395,7 @@ grant select, insert, update on public.bot_state to metallurg_bot;
 alter table public.admins enable row level security;
 alter table public.bot_users enable row level security;
 alter table public.bot_state enable row level security;
+alter table public.drop_subscriptions enable row level security;
 alter table public.lookup_attempts enable row level security;
 alter table public.orders enable row level security;
 alter table public.products enable row level security;
@@ -393,6 +406,8 @@ create policy "Admins can select bot_users" on public.bot_users for select to au
 -- Telegram bot role (metallurg_bot, see migration 20261125120100_bot_db_role).
 create policy "Bot manages bot_users" on public.bot_users for all to metallurg_bot using (true) with check (true);
 create policy "Bot manages bot_state" on public.bot_state for all to metallurg_bot using (true) with check (true);
+create policy "Bot manages drop_subscriptions" on public.drop_subscriptions for all to metallurg_bot using (true) with check (true);
+create policy "Admins can select drop_subscriptions" on public.drop_subscriptions for select to authenticated using (is_admin());
 create policy "Bot can select orders" on public.orders for select to metallurg_bot using (true);
 create policy "Bot can link chats to orders" on public.orders for update to metallurg_bot using (true) with check (true);
 
