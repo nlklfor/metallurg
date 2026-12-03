@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-12-02, after migration 20261202120000_declassified_drops.
+-- Snapshot taken 2026-12-03, after migration 20261203120000_hide_classified_products.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -362,6 +362,12 @@ create trigger trg_sync_products_quantity
 -- Public reviews feed with the items of the reviewed order. Runs with the
 -- owner's rights on purpose (orders aren't readable by anon); exposes only
 -- order items, no names/contacts/addresses.
+create view public.classified_drops with (security_invoker = false) as
+  select p.id, p.category, p.stock_status, p.drop_at, p.created_at
+    from public.products p
+   where p.drop_at > now();
+grant select on public.classified_drops to anon, authenticated;
+
 create view public.reviews_with_order_items as
  select r.id,
     r.product_id,
@@ -417,7 +423,11 @@ create policy "Admins can select orders" on public.orders for select to authenti
 create policy "Admins can update orders" on public.orders for update to authenticated using (is_admin()) with check (is_admin());
 create policy "Admins can delete orders" on public.orders for delete to authenticated using (is_admin());
 
-create policy "Public can view products" on public.products for select to public using (true);
+-- Classified products (DECLASSIFIED drop before T-0) stay hidden from the public;
+-- the site reads their teaser columns from the classified_drops view.
+create policy "Anon can view released products" on public.products for select to anon using (drop_at is null or drop_at <= now());
+create policy "Users can view released products" on public.products for select to authenticated using (drop_at is null or drop_at <= now() or is_admin());
+create policy "Bot can select products" on public.products for select to metallurg_bot using (true);
 create policy "Admins can insert products" on public.products for insert to authenticated with check (is_admin());
 create policy "Admins can update products" on public.products for update to authenticated using (is_admin()) with check (is_admin());
 create policy "Admins can delete products" on public.products for delete to authenticated using (is_admin());

@@ -25,6 +25,7 @@ import Seo from "@/components/seo/Seo";
 import { breadcrumbJsonLd, productJsonLd, productMeta } from "@/lib/seo";
 import type { ProductType } from "@/interfaces";
 import ClassifiedObject from "@/components/product/ClassifiedObject";
+import { DROP_SLUG_PREFIX } from "@/api/products";
 import { useNow } from "@/hooks/useNow";
 import { dropTime, isClassified } from "@/utils/drop";
 
@@ -110,7 +111,7 @@ function NotFound({ error }: { error?: string | null }) {
 }
 
 function ProductDetailsContent({ slug }: { slug: string }) {
-  const { product, isLoading, error } = useProductDetails(slug || undefined);
+  const { product, isLoading, error, refetch } = useProductDetails(slug || undefined);
 
   // DECLASSIFIED drop: classified until drop_at; if the page is open at T-0
   // the reveal plays before the real page appears.
@@ -122,7 +123,26 @@ function ProductDetailsContent({ slug }: { slug: string }) {
     setPrevClassified(classified);
     if (prevClassified && !classified) setRevealing(true);
   }
+  // T-0: the real product (name, photos, price) is readable only now. If this
+  // browser's clock runs ahead of the server, the placeholder comes back once
+  // more: keep the classified screen and ask again every 2 s.
+  const placeholder = !!product && product.slug.startsWith(DROP_SLUG_PREFIX);
+  const waitingForServer = placeholder && !classified;
+  useEffect(() => {
+    if (revealing) refetch();
+  }, [revealing, refetch]);
+  useEffect(() => {
+    if (!waitingForServer) return;
+    const id = setInterval(refetch, 2000);
+    return () => clearInterval(id);
+  }, [waitingForServer, refetch]);
   const endReveal = useCallback(() => setRevealing(false), []);
+  // A drop link (/product/drop-<id>) after T-0 → show the product's real URL.
+  // replaceState instead of navigate: no remount, no loading flash.
+  useEffect(() => {
+    if (product && !classified && !revealing && product.slug !== slug)
+      window.history.replaceState(window.history.state, "", `/product/${product.slug}`);
+  }, [product, classified, revealing, slug]);
 
   const currency = useCurrencyStore((s) => s.currency);
   const items = useCartStore((s) => s.items);
@@ -181,13 +201,13 @@ function ProductDetailsContent({ slug }: { slug: string }) {
       </Shell>
     );
 
-  if (classified || revealing)
+  if (classified || revealing || waitingForServer)
     return (
       <Shell>
         <ClassifiedObject
           product={product}
           msLeft={(dropTime(product.drop_at) ?? now) - now}
-          revealing={revealing}
+          revealing={revealing || waitingForServer}
           onRevealed={endReveal}
         />
       </Shell>
