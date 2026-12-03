@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
 import { availableSizes, compareSizes } from "@/utils/filterUtils";
+import { dropTime, formatCountdown, isClassified, redact } from "@/utils/drop";
+import { useNow } from "@/hooks/useNow";
+import Redacted from "@/components/product/Redacted";
 
 interface ProductItemProps {
   product: ProductType;
@@ -14,6 +17,53 @@ interface ProductItemProps {
 // only on hover (desktop) in the black SIZES strip. Sold-out objects are
 // ARCHIVED: stamped, greyed, not clickable.
 export default function ProductItem({ product, variant = "light" }: ProductItemProps) {
+  const now = useNow(isClassified(product.drop_at));
+  if (isClassified(product.drop_at, now)) {
+    return <ClassifiedCard product={product} variant={variant} now={now} />;
+  }
+  return <OpenCard product={product} variant={variant} />;
+}
+
+/** DECLASSIFIED drop, before T-0: redacted photo and name, countdown instead of the price. */
+function ClassifiedCard({ product, variant, now }: ProductItemProps & { now: number }) {
+  const isDark = variant === "dark";
+  const left = (dropTime(product.drop_at) ?? now) - now;
+  return (
+    <Link
+      to={`/product/${product.slug}`}
+      aria-label={`Classified object, declassified in ${formatCountdown(left)}`}
+      className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      <article
+        className={cn(
+          "flex h-full flex-col border transition-colors duration-200 ease-mtl",
+          isDark
+            ? "border-rule-dark text-paper hover:border-paper"
+            : "border-rule text-ink hover:border-ink"
+        )}
+      >
+        <Redacted src={product.image_url[0]} alt={product.name} className="aspect-square" />
+        <div
+          className={cn(
+            "flex flex-1 flex-col gap-1.5 border-t p-2.5 sm:gap-2 sm:px-4 sm:py-3.5",
+            isDark ? "border-rule-dark" : "border-rule"
+          )}
+        >
+          <h3 className="line-clamp-2 break-all text-[12px] font-bold leading-tight tracking-[0.04em] text-rule sm:text-[14px]">
+            <span className="sr-only">Classified object</span>
+            <span aria-hidden="true">{redact(product.name.slice(0, 32))}</span>
+          </h3>
+          <span className="mt-auto flex items-baseline gap-1.5 text-[12px] font-semibold tabular-nums sm:text-[14px]">
+            <span className="text-[10px] font-normal tracking-[0.15em] text-dim">T-</span>
+            {formatCountdown(left)}
+          </span>
+        </div>
+      </article>
+    </Link>
+  );
+}
+
+function OpenCard({ product, variant = "light" }: ProductItemProps) {
   const currency = useCurrencyStore((state) => state.currency);
   const isDark = variant === "dark";
   const isArchived = product.stock_status === "out_of_stock";

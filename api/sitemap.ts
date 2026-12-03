@@ -15,9 +15,10 @@ export default async function handler(): Promise<Response> {
 
   try {
     const products = await selectProducts(
-      "select=slug,name,image_url,created_at,stock_status&order=created_at.desc"
+      "select=slug,name,image_url,created_at,stock_status,drop_at&order=created_at.desc"
     );
     for (const p of products) {
+      if (p.drop_at && Date.parse(p.drop_at) > Date.now()) continue; // classified drop
       const image = p.image_url?.[0]
         ? `<image:image><image:loc>${escapeHtml(p.image_url[0])}</image:loc><image:title>${escapeHtml(
             p.name

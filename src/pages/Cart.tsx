@@ -11,6 +11,7 @@ import Footer from "@/components/layout/Footer";
 import Wordmark from "@/components/brand/Wordmark";
 import { getProducts } from "@/api/products";
 import type { ProductType } from "@/interfaces";
+import { isClassified } from "@/utils/drop";
 import Seo from "@/components/seo/Seo";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -26,7 +27,9 @@ function useFeaturedObject(enabled: boolean) {
     getProducts()
       .then((list: ProductType[]) => {
         if (!alive) return;
-        setFeatured(list.find((p) => p.stock_status !== "out_of_stock") ?? null);
+        setFeatured(
+          list.find((p) => p.stock_status !== "out_of_stock" && !isClassified(p.drop_at)) ?? null
+        );
       })
       .catch(() => {});
     return () => {

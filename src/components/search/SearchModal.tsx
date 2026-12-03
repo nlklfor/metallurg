@@ -5,6 +5,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { getProducts } from "@/api/products";
 import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
 import type { ProductType } from "@/interfaces";
+import { isClassified } from "@/utils/drop";
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -65,6 +66,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const filtered =
     debouncedQuery.trim().length > 0
       ? products.filter((p) => {
+          if (isClassified(p.drop_at)) return false; // drops stay hidden until T-0
           const q = debouncedQuery.toLowerCase();
           return (
             p.name.toLowerCase().includes(q) ||

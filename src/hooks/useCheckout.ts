@@ -30,6 +30,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   RATE_LIMITED: "TOO_MANY_ATTEMPTS — please wait a few minutes and try again.",
   VALIDATION_ERROR: "Please check the form and try again.",
   OUT_OF_STOCK: "One of the items in your loadout just went out of stock. Please review your cart.",
+  NOT_RELEASED:
+    "One of the items in your loadout is still classified. It unlocks at its drop time.",
   INSUFFICIENT_STOCK: "Not enough stock left for one of your items. Please adjust the quantity.",
   NP_DELIVERY_COST_FAILED: "Couldn't calculate delivery cost right now. Please try again shortly.",
   PRODUCT_NOT_FOUND: "One of the items in your loadout is no longer available.",
