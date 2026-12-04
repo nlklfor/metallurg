@@ -28,6 +28,7 @@ import ClassifiedObject from "@/components/product/ClassifiedObject";
 import { DROP_SLUG_PREFIX } from "@/api/products";
 import { useNow } from "@/hooks/useNow";
 import { dropTime, isClassified } from "@/utils/drop";
+import { formatCondition } from "@/utils/condition";
 
 // Object page (design file: Object-D / Object-M / ObjectStates).
 // Dark "object" theme. Desktop: gallery left, 520px panel right.
@@ -262,7 +263,7 @@ function ProductDetailsContent({ slug }: { slug: string }) {
     if (isArchived)
       return (
         <Link
-          to="/contact"
+          to={`/request?similar=${product.id}&model=${encodeURIComponent(product.name)}`}
           className={cn(
             base,
             "bg-paper !text-ink hover:bg-[#E5E7EB]",
@@ -327,7 +328,7 @@ function ProductDetailsContent({ slug }: { slug: string }) {
   const specs: [string, string | undefined][] = [
     ["// material", product.materials],
     ["// weight KG", product.weight ? String(product.weight) : undefined],
-    ["// condition", product.condition],
+    ["// condition", formatCondition(product.condition, product.condition_grade)],
     ["// box", product.box],
   ];
 

@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-12-03, after migration 20261203120000_hide_classified_products.
+-- Snapshot taken 2026-12-04, after migration 20261204120000_condition_scale_object_requests.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -88,13 +88,34 @@ create table public.products (
   materials text,
   weight text,                         -- kg, used for Nova Poshta delivery cost
   box text,
-  condition text,
+  condition text,                      -- 'DS' | 'VNDS' | 'USED' (null = not set)
+  condition_grade smallint,            -- 1–10, for VNDS / USED
   category public.product_category,
   sku text,
   size_stock jsonb default '{}'::jsonb, -- {"42": 2, "43": 1}
   drop_at timestamp with time zone,    -- DECLASSIFIED drop: classified (redacted, not for sale) before it
-  constraint products_pkey primary key (id)
+  constraint products_pkey primary key (id),
+  constraint products_condition_check check (condition is null or condition in ('DS', 'VNDS', 'USED')),
+  constraint products_condition_grade_check check (condition_grade is null or condition_grade between 1 and 10)
 );
+
+-- REQUEST_OBJECT: requests for pieces that aren't in the archive. Written only
+-- by the request-object edge function; the owner replies to `contact` by hand.
+create table public.object_requests (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamp with time zone not null default now(),
+  model text not null check (char_length(model) between 2 and 200),
+  size text check (char_length(size) <= 20),
+  budget integer check (budget is null or budget between 0 and 10000000), -- UAH
+  contact text not null check (char_length(contact) between 3 and 100),
+  notes text check (char_length(notes) <= 1000),
+  source_product_id uuid references public.products (id) on delete set null,
+  status text not null default 'new' check (status in ('new', 'searching', 'found', 'closed')),
+  admin_note text check (char_length(admin_note) <= 1000),
+  image_paths text[] not null default '{}' check (cardinality(image_paths) <= 3), -- request-images bucket
+  updated_at timestamp with time zone not null default now()
+);
+create index object_requests_created_idx on public.object_requests (created_at desc);
 
 -- Telegram chats waiting for a drop (NOTIFY_ME in the bot).
 create table public.drop_subscriptions (
@@ -403,6 +424,7 @@ alter table public.bot_users enable row level security;
 alter table public.bot_state enable row level security;
 alter table public.drop_subscriptions enable row level security;
 alter table public.lookup_attempts enable row level security;
+alter table public.object_requests enable row level security;
 alter table public.orders enable row level security;
 alter table public.products enable row level security;
 alter table public.reviews enable row level security;
@@ -422,6 +444,9 @@ create policy "Bot can link chats to orders" on public.orders for update to meta
 create policy "Admins can select orders" on public.orders for select to authenticated using (is_admin());
 create policy "Admins can update orders" on public.orders for update to authenticated using (is_admin()) with check (is_admin());
 create policy "Admins can delete orders" on public.orders for delete to authenticated using (is_admin());
+create policy "Admins can select object_requests" on public.object_requests for select to authenticated using (is_admin());
+create policy "Admins can update object_requests" on public.object_requests for update to authenticated using (is_admin()) with check (is_admin());
+create policy "Admins can delete object_requests" on public.object_requests for delete to authenticated using (is_admin());
 
 -- Classified products (DECLASSIFIED drop before T-0) stay hidden from the public;
 -- the site reads their teaser columns from the classified_drops view.
@@ -440,13 +465,16 @@ create policy "Public can insert reviews" on public.reviews for insert to public
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
   ('products',      'products',      true, 52428800, array['image/jpeg', 'image/png', 'image/webp']),
   ('product-image', 'product-image', true, null,     null),
-  ('review-images', 'review-images', true, 5242880,  array['image/jpeg', 'image/png', 'image/webp'])
+  ('review-images', 'review-images', true, 5242880,  array['image/jpeg', 'image/png', 'image/webp']),
+  ('request-images', 'request-images', false, 4194304, array['image/jpeg', 'image/png', 'image/webp'])  -- private
 on conflict (id) do nothing;
 
 create policy "Public read products bucket" on storage.objects for select to public using ((bucket_id = 'products'::text));
 create policy "public read product-image" on storage.objects for select to public using ((bucket_id = 'product-image'::text));
 create policy "Public read review images" on storage.objects for select to public using ((bucket_id = 'review-images'::text));
 create policy "Anyone can upload review images" on storage.objects for insert to public with check ((bucket_id = 'review-images'::text));
+create policy "Admins read request images" on storage.objects for select to authenticated using (bucket_id = 'request-images' and is_admin());
+create policy "Admins delete request images" on storage.objects for delete to authenticated using (bucket_id = 'request-images' and is_admin());
 
 
 -- ─── Scheduled jobs (pg_cron) ────────────────────────────────────────────────

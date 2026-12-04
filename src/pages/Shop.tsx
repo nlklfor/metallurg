@@ -14,7 +14,7 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 function RequestCard({ className = "" }: { className?: string }) {
   return (
     <Link
-      to="/contact"
+      to="/request"
       className={`group flex flex-col gap-2 border border-ink p-4 transition-colors duration-200 hover:bg-ink hover:!text-paper ${className}`}
     >
       <span className="eyebrow text-[10px] text-dim group-hover:text-dim-dark">

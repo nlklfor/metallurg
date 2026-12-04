@@ -51,6 +51,12 @@ export const ROUTE_META: Record<string, PageMeta> = {
       "Write to METALLURG™ on Telegram or Instagram, or send a message from the site. Questions about sizes, orders and requests.",
     index: true,
   },
+  "/request": {
+    title: "Request an object — METALLURG™",
+    description:
+      "Looking for a pair or a piece that isn't in the archive? Send the model, size and budget, and METALLURG™ will source it.",
+    index: true,
+  },
   "/orders": {
     title: "Orders & Reviews — METALLURG™",
     description:
@@ -144,9 +150,10 @@ export function productJsonLd(p: ProductSeoInput): Record<string, unknown> {
       price: p.price,
       priceCurrency: "UAH",
       availability: AVAILABILITY[p.stock_status],
-      itemCondition: /new/i.test(p.condition ?? "new")
-        ? "https://schema.org/NewCondition"
-        : "https://schema.org/UsedCondition",
+      itemCondition:
+        !p.condition || p.condition === "DS" || /new/i.test(p.condition)
+          ? "https://schema.org/NewCondition"
+          : "https://schema.org/UsedCondition",
       seller: { "@type": "Organization", name: SITE_NAME },
     },
   };

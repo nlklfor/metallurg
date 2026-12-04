@@ -15,7 +15,10 @@ export interface ProductType {
   image_url: string[];
   materials?: string;
   weight?: number;
-  condition?: string;
+  /** DS | VNDS | USED (utils/condition.ts). */
+  condition?: string | null;
+  /** 1–10, for VNDS / USED. */
+  condition_grade?: number | null;
   box?: string;
   sku?: string;
   category?: "apparel" | "footwear" | "accessories" | null;

@@ -5,6 +5,7 @@ import { MAIN_PAGE_LINKS, NODES } from "@/lib/constants/navigation";
 const ARCHIVE_LINKS = [
   { to: "/inventory", label: "INVENTORY" },
   { to: "/orders", label: "ORDERS & REVIEWS" },
+  { to: "/request", label: "REQUEST_OBJECT" },
   { to: "/contact", label: "CONTACT" },
   { to: "/about", label: "ABOUT" },
 ];
