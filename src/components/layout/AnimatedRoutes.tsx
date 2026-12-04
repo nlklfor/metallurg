@@ -11,6 +11,7 @@ const loadProduct = () => import("@/pages/ProductDetails.tsx");
 const loadCart = () => import("@/pages/Cart.tsx");
 const loadOrders = () => import("@/pages/Orders");
 const loadContact = () => import("@/pages/Contact");
+const loadRequest = () => import("@/pages/RequestObject");
 const loadAbout = () => import("@/pages/About.tsx");
 const loadProtocol = () => import("@/pages/Protocol.tsx");
 const loadNotFound = () => import("@/pages/NotFound.tsx");
@@ -21,6 +22,7 @@ const ProductDetails = lazy(loadProduct);
 const Cart = lazy(loadCart);
 const Orders = lazy(loadOrders);
 const Contact = lazy(loadContact);
+const RequestObject = lazy(loadRequest);
 const About = lazy(loadAbout);
 const Protocol = lazy(loadProtocol);
 const NotFound = lazy(loadNotFound);
@@ -36,6 +38,7 @@ function usePrefetchPages() {
         loadCart,
         loadOrders,
         loadContact,
+        loadRequest,
         loadAbout,
         loadProtocol,
         loadNotFound,
@@ -100,6 +103,14 @@ export default function AnimatedRoutes() {
           element={
             <Page>
               <Contact />
+            </Page>
+          }
+        />
+        <Route
+          path="/request"
+          element={
+            <Page>
+              <RequestObject />
             </Page>
           }
         />

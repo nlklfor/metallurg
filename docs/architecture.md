@@ -66,7 +66,7 @@ src/
 api/             Vercel functions: meta.ts (meta tags for bots), sitemap.ts
 public/          404/ (Blender render: webm, animated + still webp), reviews/ (archive review photos), icons, og image, robots.txt, webmanifest
 supabase/
-  functions/     contact-form, create-order, track-order, nova-poshta-search, nova-poshta-track, nova-poshta-ttn, _shared
+  functions/     contact-form, request-object, create-order, track-order, nova-poshta-search, nova-poshta-track, nova-poshta-ttn, _shared
   migrations/    Schema changes; schema.sql is a snapshot, not a migration
 ```
 
@@ -74,18 +74,19 @@ supabase/
 
 All routes are wrapped in `<PageTransition>` (shared fade/slide-up) and rendered inside `<AnimatePresence mode="wait">` for cross-route exit animations, keyed by `location.pathname`.
 
-| Path                                | Page                 | Purpose                                                                     |
-| ----------------------------------- | -------------------- | --------------------------------------------------------------------------- |
-| `/`                                 | `App.tsx`            | Landing/splash — video background, brand reveal, nav buttons                |
-| `/gate/mtl-ua`                      | `WelcomeGate.tsx`    | Standalone "boot sequence" terminal splash with 3D logo (see §7)            |
-| `/inventory`                        | `Shop.tsx`           | Product listing/catalog                                                     |
-| `/product/:slug`                    | `ProductDetails.tsx` | Single product page                                                         |
-| `/loadout` (`/cart` redirects here) | `Cart.tsx`           | Cart / bag                                                                  |
-| `/contact`                          | `Contact.tsx`        | Contact form, channels list, collapsible FAQ                                |
-| `/about`                            | `About.tsx`          | Brand story, pillars, timeline, values                                      |
-| `/protocol`                         | `Protocol.tsx`       | "Operational protocol" — policy/FAQ content styled as a classified document |
-| `/orders`                           | `Orders.tsx`         | Track by code, file a field report, reviews feed (`#field-reports`)         |
-| `*`                                 | `NotFound.tsx`       | 404 with the looping Blender render (`public/404/`)                         |
+| Path                                | Page                 | Purpose                                                                                                                             |
+| ----------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                 | `App.tsx`            | Landing/splash — video background, brand reveal, nav buttons                                                                        |
+| `/gate/mtl-ua`                      | `WelcomeGate.tsx`    | Standalone "boot sequence" terminal splash with 3D logo (see §7)                                                                    |
+| `/inventory`                        | `Shop.tsx`           | Product listing/catalog                                                                                                             |
+| `/product/:slug`                    | `ProductDetails.tsx` | Single product page                                                                                                                 |
+| `/loadout` (`/cart` redirects here) | `Cart.tsx`           | Cart / bag                                                                                                                          |
+| `/contact`                          | `Contact.tsx`        | Contact form, channels list, collapsible FAQ                                                                                        |
+| `/request`                          | `RequestObject.tsx`  | REQUEST_OBJECT form (model/size/budget/contact/notes) → `request-object` edge fn; `?model=`/`?similar=` prefill from a product page |
+| `/about`                            | `About.tsx`          | Brand story, pillars, timeline, values                                                                                              |
+| `/protocol`                         | `Protocol.tsx`       | "Operational protocol" — policy/FAQ content styled as a classified document                                                         |
+| `/orders`                           | `Orders.tsx`         | Track by code, file a field report, reviews feed (`#field-reports`)                                                                 |
+| `*`                                 | `NotFound.tsx`       | 404 with the looping Blender render (`public/404/`)                                                                                 |
 
 Note: `/loadout` is the "real" cart route name (brand voice — cart items are your "loadout"); `/cart` exists only as a redirect, presumably for anyone typing the more obvious URL.
 
@@ -100,6 +101,7 @@ Each hook owns one page/feature's state + Supabase calls, keeping the correspond
 - **`useCheckout`** — the entire checkout flow: form state (name/contact/zone/city/np_branch), validity, submit (POST to `create-order`, which prices, inserts and notifies server-side), step machine (`form → submitting → success/error`).
 - **`useTrackOrder`** — POSTs an order number to the `track-order` edge function, returns the order or a not-found error.
 - **`useContact`** — contact form state + POST to `contact-form` edge function.
+- **`useRequestObject`** — REQUEST_OBJECT form state + up to 3 photos (shrunk to ≤1600 px JPEG in the browser by `utils/image.ts`, which also strips EXIF) + multipart POST to `request-object` (inserts into `object_requests`, rate limited 3/10 min, Telegram alert to the owner).
 - **`useNpTracking(ttn)`** — POSTs a Nova Poshta tracking number to the `nova-poshta-track` edge function; reducer-based state machine (`idle/loading/success/error`).
 - **`useAllReviews`** — fetches all reviews joined with order items, merges them with the hardcoded `ARCHIVE_REVIEWS` (Instagram reviews from before the form existed), sorts by date and computes average + count client-side.
 - **`useReviewSubmission({isOpen, orderId})`** — checks whether an order already has a review (prevents duplicate reviews), handles image upload + review insert via `submitReview` (uploads to the `review-images` Storage bucket, then inserts a row referencing the resulting public URLs).
@@ -107,9 +109,11 @@ Each hook owns one page/feature's state + Supabase calls, keeping the correspond
 
 ## 6. Data model (inferred from `src/interfaces/*.ts` + `src/api/*.ts`)
 
-**`products` table** (`ProductType`): `id`, `name`, `description?`, `price` (in UAH — see currency conversion below), `sizes` (numbers or strings), `stock_status` (`in_stock | out_of_stock | pre_order`), `is_new`, `slug`, `quantity`, `size_stock?` (per-size stock map; caps cart quantity — stock counts are not shown to customers), `image_url[]`, `materials?`, `weight?`, `condition?`, `box?`, `sku?`, `category?` (`apparel | footwear | accessories`).
+**`products` table** (`ProductType`): `id`, `name`, `description?`, `price` (in UAH — see currency conversion below), `sizes` (numbers or strings), `stock_status` (`in_stock | out_of_stock | pre_order`), `is_new`, `slug`, `quantity`, `size_stock?` (per-size stock map; caps cart quantity — stock counts are not shown to customers), `image_url[]`, `materials?`, `weight?`, `condition?` (`DS | VNDS | USED`, DB check) + `condition_grade?` (1–10; shown via `formatCondition` in `utils/condition.ts`), `box?`, `sku?`, `category?` (`apparel | footwear | accessories`).
 
 **`orders` table** (`Order`): `order_number` (`MTL-XXXXXX`), `customer_name`, `contact`, `total_price`, `status` (`waiting_for_payment | paid | processing | shipped | completed | cancelled` — see `STATUS_LABELS`/`STATUS_COLORS` in `lib/constants/order.ts`), `current_status_index`, `is_international`, `tracking_number`, `shipping_zone` (`Ukraine | International`), `created_at`, `items[]` (denormalized snapshot of cart line items at order time: name/selectedSize/price/cart_quantity — see `serializeCartItems`).
+
+**`object_requests` table** (admin-only RLS; written by the `request-object` edge function): `model`, `size?`, `budget?` (UAH), `contact`, `notes?`, `source_product_id?`, `status` (`new | searching | found | closed`), `admin_note?`, `image_paths[]` (up to 3 reference photos in the private `request-images` bucket; admins see them via signed URLs). Managed in the control room's REQUESTS page.
 
 **`reviews` table** (`Review`): `id`, `product_id?`, `order_id` (FK, one review per order — enforced client-side via `useReviewSubmission`, should also be enforced by a DB constraint/RLS policy), `author_name`, `rating`, `size_purchased?`, `body?`, `image_urls[]`, `created_at`. Review images go to the `review-images` Storage bucket under `${order_id}/${uuid}.${ext}`.
 
