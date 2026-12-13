@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-12-04, after migration 20261204120000_condition_scale_object_requests.
+-- Snapshot taken 2026-12-08, after migration 20261208160000_reviews_via_edge_function.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -170,7 +170,10 @@ create table public.reviews (
   constraint reviews_order_id_fkey foreign key (order_id) references public.orders(id) on delete cascade,
   constraint reviews_product_id_fkey foreign key (product_id) references public.products(id) on delete cascade,
   constraint reviews_product_id_order_id_key unique (product_id, order_id),
-  constraint reviews_rating_check check (((rating >= 1) and (rating <= 5)))
+  constraint reviews_rating_check check (((rating >= 1) and (rating <= 5))),
+  constraint reviews_body_length check (body is null or char_length(body) <= 1000),
+  constraint reviews_author_length check (author_name is null or char_length(author_name) <= 100),
+  constraint reviews_images_max check (cardinality(image_urls) <= 3)
 );
 
 
@@ -179,6 +182,7 @@ create index idx_lookup_attempts_identifier_time on public.lookup_attempts using
 create index idx_orders_order_number on public.orders using btree (order_number);
 create index idx_orders_customer_chat on public.orders using btree (customer_chat_id) where (customer_chat_id is not null);
 create index idx_reviews_product on public.reviews using btree (product_id);
+create unique index reviews_order_id_key on public.reviews using btree (order_id); -- one report per order
 
 
 -- ─── Functions ───────────────────────────────────────────────────────────────
@@ -362,7 +366,7 @@ grant execute on function public.restock_order_items(jsonb) to service_role;
 grant execute on function public.handle_order_cancelled() to service_role;
 grant execute on function public.sync_products_quantity() to service_role;
 grant execute on function public.is_admin() to authenticated, service_role;
-grant execute on function public.is_order_completed(uuid) to anon, authenticated, service_role;
+grant execute on function public.is_order_completed(uuid) to service_role; -- unused since reviews go through submit-review
 
 
 -- ─── Triggers ────────────────────────────────────────────────────────────────
@@ -380,28 +384,24 @@ create trigger trg_sync_products_quantity
 
 
 -- ─── Views ───────────────────────────────────────────────────────────────────
--- Public reviews feed with the items of the reviewed order. Runs with the
--- owner's rights on purpose (orders aren't readable by anon); exposes only
--- order items, no names/contacts/addresses.
+-- Both run with the owner's rights on purpose (the tables aren't readable by
+-- anon) and expose only safe columns. Read-only for anon/authenticated:
+-- Supabase grants every privilege on new objects, and an updatable SECURITY
+-- DEFINER view would let writes past RLS (see 20261208150000).
 create view public.classified_drops with (security_invoker = false) as
   select p.id, p.category, p.stock_status, p.drop_at, p.created_at
     from public.products p
    where p.drop_at > now();
 grant select on public.classified_drops to anon, authenticated;
 
-create view public.reviews_with_order_items as
- select r.id,
-    r.product_id,
-    r.order_id,
-    r.author_name,
-    r.rating,
-    r.size_purchased,
-    r.body,
-    r.image_urls,
-    r.created_at,
-    o.items as order_items
-   from (public.reviews r
-     join public.orders o on ((o.id = r.order_id)));
+-- Public reviews feed with the items of the reviewed order; no order ids,
+-- names/contacts/addresses.
+create view public.reviews_with_order_items with (security_invoker = false) as
+  select r.id, r.product_id, r.author_name, r.rating, r.size_purchased, r.body,
+         r.image_urls, r.created_at, o.items as order_items
+    from public.reviews r
+    join public.orders o on o.id = r.order_id;
+grant select on public.reviews_with_order_items to anon, authenticated;
 
 
 -- ─── Telegram bot role ───────────────────────────────────────────────────────
@@ -457,8 +457,7 @@ create policy "Admins can insert products" on public.products for insert to auth
 create policy "Admins can update products" on public.products for update to authenticated using (is_admin()) with check (is_admin());
 create policy "Admins can delete products" on public.products for delete to authenticated using (is_admin());
 
-create policy "Reviews are publicly readable" on public.reviews for select to public using (true);
-create policy "Public can insert reviews" on public.reviews for insert to public with check (is_order_completed(order_id));
+-- reviews: no browser policies; written by submit-review, read via the view.
 
 
 -- ─── Storage ─────────────────────────────────────────────────────────────────
@@ -472,7 +471,6 @@ on conflict (id) do nothing;
 create policy "Public read products bucket" on storage.objects for select to public using ((bucket_id = 'products'::text));
 create policy "public read product-image" on storage.objects for select to public using ((bucket_id = 'product-image'::text));
 create policy "Public read review images" on storage.objects for select to public using ((bucket_id = 'review-images'::text));
-create policy "Anyone can upload review images" on storage.objects for insert to public with check ((bucket_id = 'review-images'::text));
 create policy "Admins read request images" on storage.objects for select to authenticated using (bucket_id = 'request-images' and is_admin());
 create policy "Admins delete request images" on storage.objects for delete to authenticated using (bucket_id = 'request-images' and is_admin());
 

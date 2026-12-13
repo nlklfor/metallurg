@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDebounce } from "@/hooks/useDebounce";
 import { getProducts } from "@/api/products";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import type { ProductType } from "@/interfaces";
 import { isClassified } from "@/utils/drop";
 
@@ -19,7 +19,6 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const debouncedQuery = useDebounce(query, 300);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const currency = useCurrencyStore((state) => state.currency);
 
   const isLoading = isOpen && !hasFetched;
 
@@ -199,7 +198,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
                             <div className="flex-shrink-0 text-right">
                               <p className="text-sm text-white font-bold tabular-nums">
-                                {formatPrice(product.price, currency)}
+                                {formatUAH(product.price)}
                               </p>
                               {product.stock_status === "out_of_stock" && (
                                 <p className="text-[10px] text-red-400 uppercase tracking-[0.15em]">

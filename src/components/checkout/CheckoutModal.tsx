@@ -1,8 +1,9 @@
 import { motion, AnimatePresence } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { useCheckout } from "@/hooks/useCheckout";
 import { SHIPPING_ZONES } from "@/lib/constants/index";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import type { CheckoutModalProps, NPCity, NPWarehouse } from "@/interfaces";
 import AsyncCombobox from "@/components/checkout/AsyncCombobox";
 import { searchCities, searchWarehouses } from "@/api/novaPoshta";
@@ -52,11 +53,16 @@ function Field({
 // retry in place) · success (order id, Telegram updates, receipt).
 export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const c = useCheckout();
-  const currency = useCurrencyStore((s) => s.currency);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const close = () => c.handleClose(onClose);
   const { handleClose, step } = c;
+
+  // An "added to loadout" toast would sit on top of the form (phones: over
+  // the first field), so clear toasts when checkout opens.
+  useEffect(() => {
+    if (isOpen) toast.dismiss();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,7 +84,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     ? c.isCalculatingDelivery
       ? "CALCULATING…"
       : c.deliveryCost !== null
-        ? formatPrice(c.deliveryCost, currency)
+        ? formatUAH(c.deliveryCost)
         : "SELECT_CITY"
     : "TBC";
   const deliveryKnown = !c.isUkraine || c.deliveryCost !== null;
@@ -105,11 +111,11 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               {item.selectedSize !== "ONE_SIZE" && ` // ${item.selectedSize}`}
             </span>
             <span className="flex-shrink-0 font-semibold tabular-nums">
-              {formatPrice(item.price * item.cart_quantity, currency)}
+              {formatUAH(item.price * item.cart_quantity)}
             </span>
           </div>
           <span className="text-[10px] text-dim">
-            {formatPrice(item.price, currency)} × {item.cart_quantity} //{" "}
+            {formatUAH(item.price)} × {item.cart_quantity} //{" "}
             {item.stock_status === "pre_order" ? "PRE_ORDER" : "IN_STOCK"}
           </span>
         </div>
@@ -121,7 +127,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     <div className="flex flex-col gap-2.5 text-[12px]">
       <div className="flex justify-between">
         <span className="text-dim">SUBTOTAL</span>
-        <span className="tabular-nums">{formatPrice(c.itemsTotal, currency)}</span>
+        <span className="tabular-nums">{formatUAH(c.itemsTotal)}</span>
       </div>
       <div className="flex justify-between gap-3">
         <span className="text-dim">
@@ -132,13 +138,10 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       <div className="flex items-baseline justify-between border-t border-ink pt-3">
         <span className="text-[11px] tracking-[0.15em]">TOTAL</span>
         <span className="text-[22px] font-bold tabular-nums lg:text-[24px]">
-          {formatPrice(c.total, currency)}
+          {formatUAH(c.total)}
           {!deliveryKnown && <span className="text-[13px] font-normal text-dim"> + NP</span>}
         </span>
       </div>
-      {currency !== "UAH" && (
-        <p className="text-right text-[10px] tracking-[0.1em] text-dim">CHARGED IN UAH</p>
-      )}
     </div>
   );
 
@@ -418,15 +421,13 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 <span className="text-dim">×{item.cart_quantity}</span>
               </span>
               <span className="flex-shrink-0 whitespace-nowrap tabular-nums">
-                {formatPrice(item.price * item.cart_quantity, currency)}
+                {formatUAH(item.price * item.cart_quantity)}
               </span>
             </div>
           ))}
           <div className="flex justify-between border-t border-rule pt-1.5 font-bold">
             <span>TOTAL</span>
-            <span className="tabular-nums">
-              {formatPrice(c.confirmedOrder.total_price, currency)}
-            </span>
+            <span className="tabular-nums">{formatUAH(c.confirmedOrder.total_price)}</span>
           </div>
         </div>
       )}
@@ -457,7 +458,6 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   deliveryCost: c.confirmedOrder.delivery_cost ?? 0,
                   total: c.confirmedOrder.total_price,
                   date: c.confirmedOrder.created_at,
-                  currency,
                 }}
               />
             )}

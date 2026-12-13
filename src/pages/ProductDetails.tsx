@@ -11,13 +11,7 @@ import { useProductDetails } from "@/hooks/useProductDetails";
 import { useActionToast } from "@/hooks/useActionToast";
 import { getProducts } from "@/api/products";
 import { useCartStore } from "@/stores/useCartStore";
-import {
-  CURRENCIES,
-  convertPrice,
-  formatPrice,
-  useCurrencyStore,
-  type CurrencyCode,
-} from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import { compareSizes } from "@/utils/filterUtils";
 import { getMaxQuantity } from "@/utils/stock";
 import { cn } from "@/lib/utils";
@@ -42,14 +36,6 @@ const STATUS: Record<ProductType["stock_status"], { label: string; dot: string; 
   pre_order: { label: "PRE_ORDER", dot: "bg-status-info", eta: "ETA: 10–14 DAYS" },
   out_of_stock: { label: "OUT_OF_STOCK", dot: "bg-status-error", eta: "ARCHIVED" },
 };
-
-/** "≈ 141 CHF / 151 EUR" — the price in the two currencies not selected. */
-function approxPrices(price: number, current: CurrencyCode): string {
-  return (Object.keys(CURRENCIES) as CurrencyCode[])
-    .filter((c) => c !== current)
-    .map((c) => `${Math.round(convertPrice(price, c)).toLocaleString("en-US")} ${c}`)
-    .join(" / ");
-}
 
 function useRelated(product: ProductType | null) {
   const [related, setRelated] = useState<ProductType[]>([]);
@@ -144,8 +130,6 @@ function ProductDetailsContent({ slug }: { slug: string }) {
     if (product && !classified && !revealing && product.slug !== slug)
       window.history.replaceState(window.history.state, "", `/product/${product.slug}`);
   }, [product, classified, revealing, slug]);
-
-  const currency = useCurrencyStore((s) => s.currency);
   const items = useCartStore((s) => s.items);
   const addToCart = useCartStore((s) => s.addToCart);
   const { showSuccess, showToast } = useActionToast();
@@ -320,17 +304,20 @@ function ProductDetailsContent({ slug }: { slug: string }) {
           ADD_TO_LOADOUT
           <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
         </span>
-        {!mobile && <span className="tabular-nums">{formatPrice(total, currency)}</span>}
+        {!mobile && <span className="tabular-nums">{formatUAH(total)}</span>}
       </button>
     );
   };
 
-  const specs: [string, string | undefined][] = [
-    ["// material", product.materials],
-    ["// weight KG", product.weight ? String(product.weight) : undefined],
-    ["// condition", formatCondition(product.condition, product.condition_grade)],
-    ["// box", product.box],
-  ];
+  // Only filled specs are shown (no "[ — ]" placeholders).
+  const specs = (
+    [
+      ["// material", product.materials],
+      ["// weight KG", product.weight ? String(product.weight) : undefined],
+      ["// condition", formatCondition(product.condition, product.condition_grade)],
+      ["// box", product.box],
+    ] as [string, string | undefined][]
+  ).filter((row): row is [string, string] => !!row[1]?.trim());
 
   return (
     <Shell>
@@ -388,13 +375,8 @@ function ProductDetailsContent({ slug }: { slug: string }) {
                   isArchived && "text-[18px] font-normal text-dim line-through lg:text-[24px]"
                 )}
               >
-                {formatPrice(product.price, currency)}
+                {formatUAH(product.price)}
               </span>
-              {!isArchived && (
-                <span className="text-[11px] text-dim-dark lg:text-[12px]">
-                  ≈ {approxPrices(product.price, currency)}
-                </span>
-              )}
             </div>
             <div className="mt-1 flex flex-col gap-1.5 border border-rule-dark p-3 lg:mt-0 lg:flex-row lg:items-center lg:justify-between lg:px-4 lg:py-3.5">
               <div className="flex items-center gap-2 text-[11px] tracking-[0.15em] lg:gap-2.5 lg:text-[12px]">
@@ -458,7 +440,7 @@ function ProductDetailsContent({ slug }: { slug: string }) {
                 })}
               </div>
               <Link
-                to="/contact"
+                to={`/request?similar=${product.id}&model=${encodeURIComponent(product.name)}`}
                 className="mt-1 flex h-11 items-center gap-2 border-t border-rule-dark text-[11px] tracking-[0.12em] lg:mt-0 lg:h-auto lg:border-0 lg:pt-1"
               >
                 <span className="text-dim-dark">NEED ANOTHER SIZE?</span>
@@ -526,17 +508,19 @@ function ProductDetailsContent({ slug }: { slug: string }) {
                 )}
               </>
             )}
-            <dl className="mt-2 grid grid-cols-2 border-l border-t border-rule-dark lg:grid-cols-4">
-              {specs.map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex flex-col gap-1.5 border-b border-r border-rule-dark p-3"
-                >
-                  <dt className={sp}>{label}</dt>
-                  <dd className="text-[12px] lg:text-[11px]">{value?.trim() || "[ — ]"}</dd>
-                </div>
-              ))}
-            </dl>
+            {specs.length > 0 && (
+              <dl className="mt-2 grid grid-cols-2 border-l border-t border-rule-dark lg:grid-cols-4">
+                {specs.map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex flex-col gap-1.5 border-b border-r border-rule-dark p-3"
+                  >
+                    <dt className={sp}>{label}</dt>
+                    <dd className="text-[12px] lg:text-[11px]">{value.trim()}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <button
               type="button"
               onClick={share}
@@ -579,7 +563,7 @@ function ProductDetailsContent({ slug }: { slug: string }) {
                 isArchived && "text-dim line-through"
               )}
             >
-              {formatPrice(total, currency)}
+              {formatUAH(total)}
             </span>
           </div>
         )}

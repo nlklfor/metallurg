@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 type Step = "rating" | "body" | "done" | "error";
 
 const MAX_IMAGES = 3;
-const MAX_MB = 8;
+const MAX_MB = 20; // before shrinking; uploads are ≤1600 px JPEGs
 const MAX_BODY = 1000;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const RATING_WORDS = ["", "POOR", "WEAK", "OK", "SOLID", "PERFECT"];
@@ -41,8 +41,6 @@ export default function ReviewModal({
   onClose,
   onSubmitted,
   orderNumber,
-  customerName,
-  orderId,
   orderItems,
 }: ReviewModalProps) {
   const {
@@ -51,7 +49,7 @@ export default function ReviewModal({
     isSubmitting,
     submit,
     reset: resetHook,
-  } = useReviewSubmission({ isOpen, orderId });
+  } = useReviewSubmission({ isOpen, orderNumber });
 
   const [step, setStep] = useState<Step>("rating");
   const [rating, setRating] = useState(0);
@@ -121,7 +119,7 @@ export default function ReviewModal({
   const handleSubmit = async () => {
     if (rating === 0 || isSubmitting) return;
     const result = await submit(
-      { order_id: orderId, author_name: customerName, rating, body: body.trim() },
+      { order_number: orderNumber, rating, body: body.trim() },
       images
     ).catch(() => null);
     if (result) {
@@ -263,7 +261,7 @@ export default function ReviewModal({
         className="hidden"
       />
       <p className={cn("text-[10px]", imageNote ? "text-status-wait" : "text-gray-500")}>
-        {imageNote ?? `JPG / PNG / WEBP · MAX ${MAX_MB}MB EACH · OPTIONAL`}
+        {imageNote ?? `JPG / PNG / WEBP / MAX ${MAX_MB}MB EACH / OPTIONAL`}
       </p>
     </div>
   );

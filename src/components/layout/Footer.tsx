@@ -12,7 +12,9 @@ const ARCHIVE_LINKS = [
 
 const DOC_LINKS = [{ to: "/protocol", label: "PROTOCOL" }];
 
-const linkClass = "w-fit transition-colors hover:text-dim-dark";
+// Phones: 40px rows so each link is an easy tap; desktop keeps the tight list.
+const linkClass =
+  "flex min-h-10 w-fit items-center transition-colors hover:text-dim-dark md:block md:min-h-0";
 
 export default function Footer() {
   return (
@@ -28,7 +30,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 text-[11px] leading-[2] tracking-[0.1em] sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 text-[11px] leading-[2] tracking-[0.1em] sm:grid-cols-3">
           <nav aria-label="Channels" className="flex flex-col">
             <span className="eyebrow mb-2 text-[10px] text-dim-dark">// CHANNELS</span>
             {MAIN_PAGE_LINKS.map((l) => (

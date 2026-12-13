@@ -5,7 +5,7 @@ import { INTERNATIONAL_ROUTE, LOCAL_ROUTE, STATUS_LABELS } from "@/lib/constants
 import { telegramOrderLink } from "@/lib/constants/navigation";
 import { DURATION, EASE_MTL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import Pipeline from "@/components/tracking/TrackStep";
 import type { Order, TrackOrderModalProps } from "@/interfaces";
 import {
@@ -67,7 +67,6 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function OrderSummary({ order }: { order: Order }) {
-  const currency = useCurrencyStore((s) => s.currency);
   const items = (order.items ?? []) as (Order["items"][number] & { cart_quantity?: number })[];
   const units = items.reduce((n, i) => n + (i.cart_quantity ?? 1), 0);
   const placed = formatStamp(order.created_at);
@@ -87,7 +86,7 @@ function OrderSummary({ order }: { order: Order }) {
       </div>
       <div className="flex justify-between lg:flex-col lg:gap-1">
         <span className="text-zinc-500">TOTAL</span>
-        <span className="tabular-nums">{formatPrice(order.total_price, currency)}</span>
+        <span className="tabular-nums">{formatUAH(order.total_price)}</span>
       </div>
     </div>
   );

@@ -124,10 +124,16 @@ export default function ProductImageSlider({
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
+  // Phones swipe sideways (a vertical strip inside the page would trap the
+  // scroll); desktop keeps the vertical strip with the indicator column.
+  const isHorizontal = (el: HTMLDivElement) => el.scrollWidth > el.clientWidth + 1;
+
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const index = Math.round(el.scrollTop / el.clientHeight);
+    const index = isHorizontal(el)
+      ? Math.round(el.scrollLeft / el.clientWidth)
+      : Math.round(el.scrollTop / el.clientHeight);
     setActiveIndex(index);
   }, []);
 
@@ -141,13 +147,14 @@ export default function ProductImageSlider({
   const goTo = (index: number) => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: index * el.clientHeight, behavior: "smooth" });
+    if (isHorizontal(el)) el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
+    else el.scrollTo({ top: index * el.clientHeight, behavior: "smooth" });
   };
 
   return (
     <>
-      <div className="relative flex gap-3 h-[300px] sm:h-[420px] lg:h-[600px] xl:h-[700px]">
-        <div className="flex flex-col justify-center gap-2 py-2 z-10">
+      <div className="relative flex h-[340px] gap-3 sm:h-[420px] lg:h-[600px] xl:h-[700px]">
+        <div className="z-10 hidden flex-col justify-center gap-2 py-2 lg:flex">
           {images.map((_, i) => (
             <button
               key={i}
@@ -171,13 +178,13 @@ export default function ProductImageSlider({
 
         <div
           ref={scrollRef}
-          className="flex-1 overflow-y-scroll snap-y snap-mandatory scrollbar-none"
+          className="scrollbar-none flex flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden lg:block lg:snap-y lg:overflow-x-hidden lg:overflow-y-scroll"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
           {images.map((url, idx) => (
             <div
               key={idx}
-              className="snap-start snap-always w-full h-full relative overflow-hidden bg-zinc-950"
+              className="relative h-full w-full shrink-0 snap-start snap-always overflow-hidden bg-zinc-950"
             >
               <img
                 src={url}
@@ -217,6 +224,27 @@ export default function ProductImageSlider({
             </div>
           ))}
         </div>
+
+        {images.length > 1 && (
+          <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 lg:hidden">
+            {images.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => goTo(i)}
+                aria-label={`Go to image ${i + 1}`}
+                aria-current={i === activeIndex}
+                className="flex h-8 items-center px-1.5"
+              >
+                <span
+                  className={`block h-[2px] transition-all duration-300 ${
+                    i === activeIndex ? "w-6 bg-white/90" : "w-3 bg-white/30"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <AnimatePresence>

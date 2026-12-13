@@ -2,7 +2,7 @@
 // supabase/functions/create-order/index.ts — keep that in sync if this
 // scheme ever changes.
 
-// Price formatting lives in @/stores/useCurrencyStore (formatPrice), which is currency-aware.
+// Price formatting lives in @/utils/price (formatUAH). Everything is in UAH.
 
 export function serializeCartItems(
   items: {

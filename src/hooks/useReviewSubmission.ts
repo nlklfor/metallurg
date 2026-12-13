@@ -1,26 +1,25 @@
 import { useState, useEffect, useCallback } from "react";
-import { submitReview, getReviewByOrder } from "@/api/reviews";
+import { submitReview, isOrderReviewed, ReviewSubmitError } from "@/api/reviews";
 import type { ReviewFormData } from "@/interfaces/review";
 
 interface UseReviewSubmissionParams {
   isOpen: boolean;
-  orderId: string;
+  orderNumber: string;
 }
 
-export function useReviewSubmission({ isOpen, orderId }: UseReviewSubmissionParams) {
+export function useReviewSubmission({ isOpen, orderNumber }: UseReviewSubmissionParams) {
   const [isChecking, setIsChecking] = useState(false);
   const [isAlreadyReviewed, setIsAlreadyReviewed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !orderId) return;
+    if (!isOpen || !orderNumber) return;
 
     const check = async () => {
       setIsChecking(true);
       try {
-        const existing = await getReviewByOrder(orderId);
-        setIsAlreadyReviewed(!!existing);
+        setIsAlreadyReviewed(await isOrderReviewed(orderNumber));
       } catch {
         setError("Failed to check review status.");
       } finally {
@@ -29,19 +28,26 @@ export function useReviewSubmission({ isOpen, orderId }: UseReviewSubmissionPara
     };
 
     check();
-  }, [isOpen, orderId]);
+  }, [isOpen, orderNumber]);
 
   const submit = useCallback(async (formData: ReviewFormData, images: File[]) => {
     setIsSubmitting(true);
     setError(null);
 
     try {
-      const result = await submitReview(formData, images);
+      await submitReview(formData, images);
       setIsSubmitting(false);
-      return result;
+      return true;
     } catch (err) {
       console.error("Review submission failed:", err);
-      setError("Something went wrong submitting your report. Please try again.");
+      const code = err instanceof ReviewSubmitError ? err.code : null;
+      // Another report landed first: show the "already has a report" view.
+      if (code === "ALREADY_REVIEWED") setIsAlreadyReviewed(true);
+      setError(
+        code === "RATE_LIMITED"
+          ? "Too many attempts. Please try again in a few minutes."
+          : "Something went wrong submitting your report. Please try again."
+      );
       setIsSubmitting(false);
       throw err;
     }
