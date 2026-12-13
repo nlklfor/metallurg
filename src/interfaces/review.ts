@@ -10,13 +10,13 @@ export interface Review {
   created_at: string;
 }
 
-export interface ReviewWithOrderItems extends Review {
+/** Row of the public reviews_with_order_items view (no order id). */
+export interface ReviewWithOrderItems extends Omit<Review, "order_id"> {
   order_items: { name: string; selectedSize: string | number; price: number }[];
 }
 
 export interface ReviewFormData {
-  order_id: string;
-  author_name: string;
+  order_number: string;
   rating: number;
   body: string;
 }
@@ -26,7 +26,5 @@ export interface ReviewModalProps {
   onClose: () => void;
   onSubmitted: () => void;
   orderNumber: string;
-  customerName: string;
-  orderId: string;
   orderItems: { name: string; selectedSize: string | number; price: number }[];
 }

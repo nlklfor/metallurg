@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import CartItemCard from "@/components/cart/CartItemCard";
 import { useCartStore } from "@/stores/useCartStore";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import { useLoadoutDrawer } from "@/stores/useLoadoutDrawer";
 import { DURATION, EASE_MTL } from "@/lib/motion";
 
@@ -16,7 +16,6 @@ export default function LoadoutDrawer() {
   const { open, setOpen } = useLoadoutDrawer();
   const items = useCartStore((s) => s.items);
   const total = useCartStore((s) => s.totalPrice());
-  const currency = useCurrencyStore((s) => s.currency);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const units = items.reduce((n, i) => n + (i.cart_quantity ?? 1), 0);
@@ -108,7 +107,7 @@ export default function LoadoutDrawer() {
                 <div className="flex flex-shrink-0 flex-col gap-3 border-t border-ink px-6 pb-6 pt-4">
                   <div className="flex justify-between text-[12px]">
                     <span className="text-dim">SUBTOTAL</span>
-                    <span className="tabular-nums">{formatPrice(total, currency)}</span>
+                    <span className="tabular-nums">{formatUAH(total)}</span>
                   </div>
                   <div className="flex justify-between text-[12px]">
                     <span className="text-dim">DELIVERY</span>
@@ -129,7 +128,7 @@ export default function LoadoutDrawer() {
                     }}
                     className="flex h-12 items-center justify-center border border-ink text-[11px] tracking-[0.15em] transition-colors hover:bg-ink hover:text-paper"
                   >
-                    CHECKOUT / {formatPrice(total, currency)}
+                    CHECKOUT / {formatUAH(total)}
                   </button>
                 </div>
               </>

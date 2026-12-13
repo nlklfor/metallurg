@@ -61,7 +61,7 @@ export default function ProductList({
           Nothing in the archive matches these parameters. We can source it for you.
         </p>
         <Link
-          to="/contact"
+          to="/request"
           className="mt-2 flex h-[52px] w-full max-w-[326px] items-center justify-center bg-ink text-[12px] font-bold tracking-[0.15em] !text-paper transition-colors hover:bg-[#222]"
         >
           REQUEST_OBJECT →

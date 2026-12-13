@@ -1,7 +1,7 @@
 import type { ProductType } from "@/interfaces";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import { availableSizes, compareSizes } from "@/utils/filterUtils";
 import { dropTime, formatCountdown, isClassified, redact } from "@/utils/drop";
 import { useNow } from "@/hooks/useNow";
@@ -73,7 +73,6 @@ function ClassifiedCard({ product, variant, now }: ProductItemProps & { now: num
 }
 
 function OpenCard({ product, variant = "light" }: ProductItemProps) {
-  const currency = useCurrencyStore((state) => state.currency);
   const isDark = variant === "dark";
   const isArchived = product.stock_status === "out_of_stock";
   const isPreOrder = product.stock_status === "pre_order";
@@ -156,7 +155,7 @@ function OpenCard({ product, variant = "light" }: ProductItemProps) {
             isArchived && "font-normal line-through"
           )}
         >
-          {formatPrice(product.price, currency)}
+          {formatUAH(product.price)}
         </span>
       </div>
     </article>

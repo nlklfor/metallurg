@@ -11,6 +11,22 @@ const supabase = createClient(
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_ATTEMPTS = 8;
+// Wrong order numbers from everyone together. The per-IP limit trusts the
+// x-forwarded-for header, which a client may be able to fake; this cap does
+// not: with 32^6 possible numbers, 200 guesses per 10 min would take years
+// to hit a real order.
+const MAX_MISSES_GLOBAL = 200;
+
+async function tooManyMisses(): Promise<boolean> {
+  const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
+  const { count } = await supabase
+    .from("lookup_attempts")
+    .select("*", { count: "exact", head: true })
+    .eq("identifier", "*")
+    .eq("source", "track-order-miss")
+    .gte("created_at", windowStart);
+  return (count ?? 0) >= MAX_MISSES_GLOBAL;
+}
 
 async function isRateLimited(identifier: string): Promise<boolean> {
   const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
@@ -43,7 +59,7 @@ Deno.serve(async (req: Request) => {
   try {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
 
-    if (await isRateLimited(ip)) {
+    if ((await isRateLimited(ip)) || (await tooManyMisses())) {
       return new Response(JSON.stringify({ error: "Too many attempts. Please try again later." }), {
         status: 429,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -68,6 +84,9 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (error || !data) {
+      await supabase
+        .from("lookup_attempts")
+        .insert({ identifier: "*", source: "track-order-miss" });
       return new Response(JSON.stringify({ error: "Order not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

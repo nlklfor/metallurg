@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 // needs. Active tab inverts. 64px + iPhone safe area.
 
 // Object pages (/product/*) carry their own purchase bar instead.
-const VISIBLE_ROUTES = ["/inventory", "/contact", "/about", "/orders", "/loadout"];
+const VISIBLE_ROUTES = ["/inventory", "/contact", "/about", "/orders", "/loadout", "/request"];
 
 const icon = {
   inventory: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,

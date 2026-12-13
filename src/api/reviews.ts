@@ -1,5 +1,26 @@
 import supabase from "@/lib/supabase";
-import type { Review, ReviewFormData, ReviewWithOrderItems } from "@/interfaces/review";
+import { EDGE_FUNCTIONS_BASE_URL } from "@/lib/constants/order";
+import type { ReviewFormData, ReviewWithOrderItems } from "@/interfaces/review";
+import { shrinkImage } from "@/utils/image";
+
+const SUBMIT_URL = `${EDGE_FUNCTIONS_BASE_URL}/submit-review`;
+
+/** Error codes returned by the submit-review edge function. */
+export type ReviewError =
+  | "INVALID"
+  | "NOT_FOUND"
+  | "NOT_DELIVERED"
+  | "ALREADY_REVIEWED"
+  | "RATE_LIMITED"
+  | "INTERNAL";
+
+export class ReviewSubmitError extends Error {
+  code: ReviewError;
+  constructor(code: ReviewError) {
+    super(code);
+    this.code = code;
+  }
+}
 
 export async function getAllReviews(): Promise<ReviewWithOrderItems[]> {
   const { data, error } = await supabase
@@ -12,52 +33,36 @@ export async function getAllReviews(): Promise<ReviewWithOrderItems[]> {
   return (data ?? []) as ReviewWithOrderItems[];
 }
 
-export async function getReviewByOrder(orderId: string): Promise<Review | null> {
-  const { data, error } = await supabase
-    .from("reviews")
-    .select("*")
-    .eq("order_id", orderId)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  return data;
+async function readError(res: Response): Promise<ReviewSubmitError> {
+  const body = (await res.json().catch(() => null)) as { error?: ReviewError } | null;
+  return new ReviewSubmitError(body?.error ?? "INTERNAL");
 }
 
-export async function submitReview(review: ReviewFormData, images: File[]): Promise<Review> {
-  const imageUrls: string[] = [];
+/** Whether this order already has a field report. */
+export async function isOrderReviewed(orderNumber: string): Promise<boolean> {
+  const res = await fetch(SUBMIT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ order_number: orderNumber, check: true }),
+  });
+  if (!res.ok) throw await readError(res);
+  const data = (await res.json()) as { reviewed: boolean };
+  return data.reviewed;
+}
 
-  for (const file of images) {
-    const mimeToExt: Record<string, string> = {
-      "image/jpeg": "jpg",
-      "image/png": "png",
-      "image/webp": "webp",
-    };
-    const ext = mimeToExt[file.type] ?? file.name.split(".").pop() ?? "bin";
-    const path = `${review.order_id}/${crypto.randomUUID()}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("review-images")
-      .upload(path, file, { contentType: file.type });
-
-    if (uploadError) throw new Error(uploadError.message);
-
-    const { data: urlData } = supabase.storage.from("review-images").getPublicUrl(path);
-
-    imageUrls.push(urlData.publicUrl);
+/**
+ * Send a field report. Photos are shrunk to ≤1600 px JPEGs first (keeps the
+ * upload small and drops EXIF location data); the server checks the order,
+ * sets the author and date, and stores the photos.
+ */
+export async function submitReview(review: ReviewFormData, images: File[]): Promise<void> {
+  const form = new FormData();
+  form.append("order_number", review.order_number);
+  form.append("rating", String(review.rating));
+  form.append("body", review.body);
+  for (const [i, file] of images.entries()) {
+    form.append("photos", await shrinkImage(file), `photo-${i}.jpg`);
   }
-
-  const { data, error } = await supabase
-    .from("reviews")
-    .insert({
-      order_id: review.order_id,
-      author_name: review.author_name,
-      rating: review.rating,
-      body: review.body || null,
-      image_urls: imageUrls,
-    })
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data;
+  const res = await fetch(SUBMIT_URL, { method: "POST", body: form });
+  if (!res.ok) throw await readError(res);
 }

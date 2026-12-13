@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence } from "motion/react";
+import toast from "react-hot-toast";
 import App from "@/App.tsx";
 import PageTransition from "@/components/layout/PageTransition";
 
@@ -64,6 +65,11 @@ function Page({ children }: { children: ReactNode }) {
 export default function AnimatedRoutes() {
   const location = useLocation();
   usePrefetchPages();
+
+  // Toasts belong to the page that raised them.
+  useEffect(() => {
+    toast.dismiss();
+  }, [location.pathname]);
 
   // Each new page starts at the top: scroll once the old page has left.
   return (

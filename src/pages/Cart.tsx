@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCartStore } from "@/stores/useCartStore";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import CartItemCard from "@/components/cart/CartItemCard";
 import CheckoutModal from "@/components/checkout/CheckoutModal";
 import TrackOrderModal from "@/components/tracking/TrackModal";
@@ -43,7 +43,6 @@ function useFeaturedObject(enabled: boolean) {
 export default function Cart() {
   const items = useCartStore((s) => s.items);
   const total = useCartStore((s) => s.totalPrice());
-  const currency = useCurrencyStore((s) => s.currency);
   const [params, setParams] = useSearchParams();
   // ?checkout=1 (from the loadout sidebar) opens checkout straight away.
   const [checkoutOpen, setCheckoutOpen] = useState(
@@ -126,7 +125,7 @@ export default function Cart() {
                     <span className="display line-clamp-2 text-[16px] leading-none">
                       {featured.name}
                     </span>
-                    <span className="text-[12px]">{formatPrice(featured.price, currency)}</span>
+                    <span className="text-[12px]">{formatUAH(featured.price)}</span>
                     <span
                       className={
                         featured.stock_status === "pre_order"
@@ -191,7 +190,7 @@ export default function Cart() {
                     <span className="text-dim">×{item.cart_quantity}</span>
                   </span>
                   <span className="flex-shrink-0 tabular-nums">
-                    {formatPrice(item.price * item.cart_quantity, currency)}
+                    {formatUAH(item.price * item.cart_quantity)}
                   </span>
                 </li>
               ))}
@@ -200,7 +199,7 @@ export default function Cart() {
             <div className="flex flex-col gap-2.5 text-[13px]">
               <div className="flex justify-between">
                 <span className="text-dim">SUBTOTAL</span>
-                <span className="tabular-nums">{formatPrice(total, currency)}</span>
+                <span className="tabular-nums">{formatUAH(total)}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-dim">DELIVERY</span>
@@ -212,7 +211,7 @@ export default function Cart() {
             <div className="flex items-baseline justify-between border-t border-ink pt-3.5">
               <span className="text-[11px] tracking-[0.15em]">TOTAL</span>
               <span className="text-[24px] font-bold tabular-nums lg:text-[28px]">
-                {formatPrice(total, currency)}
+                {formatUAH(total)}
               </span>
             </div>
             {hasUnavailable && (

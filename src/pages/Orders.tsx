@@ -146,8 +146,6 @@ export default function Orders() {
           onClose={() => setReviewOrder(null)}
           onSubmitted={() => refetch()}
           orderNumber={reviewOrder.order_number}
-          customerName={reviewOrder.customer_name}
-          orderId={reviewOrder.id}
           orderItems={reviewOrder.items}
         />
       )}

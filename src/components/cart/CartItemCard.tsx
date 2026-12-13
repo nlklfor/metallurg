@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { CartItem } from "@/interfaces";
 import { useCartStore } from "@/stores/useCartStore";
-import { useCurrencyStore, formatPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 import { getMaxQuantity } from "@/utils/stock";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,6 @@ export default function CartItemCard({ item, variant = "page", onNavigate }: Car
   const removeFromCart = useCartStore((s) => s.removeFromCart);
   const increaseQuantity = useCartStore((s) => s.increaseQuantity);
   const decreaseQuantity = useCartStore((s) => s.decreaseQuantity);
-  const currency = useCurrencyStore((s) => s.currency);
 
   const status = STATUS[item.stock_status] ?? STATUS.in_stock;
   const unavailable = item.stock_status === "out_of_stock";
@@ -94,7 +93,7 @@ export default function CartItemCard({ item, variant = "page", onNavigate }: Car
     </Link>
   );
 
-  const lineTotal = formatPrice(item.price * item.cart_quantity, currency);
+  const lineTotal = formatUAH(item.price * item.cart_quantity);
 
   if (compact) {
     return (
@@ -150,7 +149,7 @@ export default function CartItemCard({ item, variant = "page", onNavigate }: Car
         )}
       </div>
       <span className="hidden text-[13px] tabular-nums text-[#374151] lg:block">
-        {formatPrice(item.price, currency)} × {item.cart_quantity}
+        {formatUAH(item.price)} × {item.cart_quantity}
       </span>
       <span className="hidden text-right text-[16px] font-bold tabular-nums lg:block">
         {lineTotal}

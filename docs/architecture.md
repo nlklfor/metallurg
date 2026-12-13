@@ -19,7 +19,7 @@ There is no user authentication system. Every visitor is anonymous; orders and r
 | Routing          | React Router 7                                                                                                                                                                                                                            | Single `<BrowserRouter>` in `main.tsx`, route table in `AnimatedRoutes.tsx`                                                  |
 | Styling          | Tailwind CSS v4 (`@import "tailwindcss"` in `index.css`, no `tailwind.config.*` — v4 CSS-first config)                                                                                                                                    | shadcn/ui components generated with `components.json` (`style: "new-york"`, `baseColor: "neutral"`, `iconLibrary: "lucide"`) |
 | UI primitives    | `radix-ui` (via `Slot`, `select.tsx`, `slider.tsx`), `class-variance-authority` for variant props, `lucide-react` for icons                                                                                                               | shadcn convention: primitives wrapped in `src/components/ui/`                                                                |
-| State            | `zustand` (+ `zustand/middleware persist` for cart/currency)                                                                                                                                                                              | No Redux/Context — each concern is its own tiny store under `src/stores/`                                                    |
+| State            | `zustand` (+ `zustand/middleware persist` for the cart)                                                                                                                                                                                   | No Redux/Context — each concern is its own tiny store under `src/stores/`                                                    |
 | Backend          | `@supabase/supabase-js` client (`src/lib/supabase.ts`) talking directly to Postgres tables + Storage from the browser, plus Supabase **Edge Functions** (Deno) for anything that needs a secret (Telegram bot token, Nova Poshta API key) | No custom Node/Express backend — Supabase is the entire backend                                                              |
 | Motion           | `motion` (Framer Motion successor, imported everywhere as `motion/react`)                                                                                                                                                                 | Page transitions, modal enter/exit, scroll-triggered reveals                                                                 |
 | 3D / WebGL       | `@google/model-viewer` (GLB logo on the welcome gate)                                                                                                                                                                                     |                                                                                                                              |
@@ -61,7 +61,7 @@ src/
     supabase.ts  Supabase client singleton
     utils.ts     `cn()` helper
   pages/         One component per route (see §4)
-  stores/        Zustand stores: cart, currency, loadout drawer
+  stores/        Zustand stores: cart, loadout drawer
   utils/         Pure functions: computeTotal, filterUtils, orderUtils, stock, phone, timeAgo, trackUtils (code normalising, TTN/name masking, recent orders) + __tests__/
 api/             Vercel functions: meta.ts (meta tags for bots), sitemap.ts
 public/          404/ (Blender render: webm, animated + still webp), reviews/ (archive review photos), icons, og image, robots.txt, webmanifest
@@ -104,20 +104,22 @@ Each hook owns one page/feature's state + Supabase calls, keeping the correspond
 - **`useRequestObject`** — REQUEST_OBJECT form state + up to 3 photos (shrunk to ≤1600 px JPEG in the browser by `utils/image.ts`, which also strips EXIF) + multipart POST to `request-object` (inserts into `object_requests`, rate limited 3/10 min, Telegram alert to the owner).
 - **`useNpTracking(ttn)`** — POSTs a Nova Poshta tracking number to the `nova-poshta-track` edge function; reducer-based state machine (`idle/loading/success/error`).
 - **`useAllReviews`** — fetches all reviews joined with order items, merges them with the hardcoded `ARCHIVE_REVIEWS` (Instagram reviews from before the form existed), sorts by date and computes average + count client-side.
-- **`useReviewSubmission({isOpen, orderId})`** — checks whether an order already has a review (prevents duplicate reviews), handles image upload + review insert via `submitReview` (uploads to the `review-images` Storage bucket, then inserts a row referencing the resulting public URLs).
+- **`useReviewSubmission({isOpen, orderNumber})`** — asks the `submit-review` edge function whether the order already has a report, then sends the report there (multipart; photos shrunk in the browser by `utils/image.ts`). The function checks the order number, that the order is `completed` and has no report yet, sets the author and date, checks the photos by their bytes and stores them in `review-images`. Rate limited per IP plus a global cap on wrong order numbers.
 - **`useActionToast`** — not data-fetching, but centralizes the three toast variants (success/error/warning) as a fully custom-rendered `react-hot-toast` component (brand-styled card, not the default toast look).
 
 ## 6. Data model (inferred from `src/interfaces/*.ts` + `src/api/*.ts`)
 
-**`products` table** (`ProductType`): `id`, `name`, `description?`, `price` (in UAH — see currency conversion below), `sizes` (numbers or strings), `stock_status` (`in_stock | out_of_stock | pre_order`), `is_new`, `slug`, `quantity`, `size_stock?` (per-size stock map; caps cart quantity — stock counts are not shown to customers), `image_url[]`, `materials?`, `weight?`, `condition?` (`DS | VNDS | USED`, DB check) + `condition_grade?` (1–10; shown via `formatCondition` in `utils/condition.ts`), `box?`, `sku?`, `category?` (`apparel | footwear | accessories`).
+**`products` table** (`ProductType`): `id`, `name`, `description?`, `price` (in UAH), `sizes` (numbers or strings), `stock_status` (`in_stock | out_of_stock | pre_order`), `is_new`, `slug`, `quantity`, `size_stock?` (per-size stock map; caps cart quantity — stock counts are not shown to customers), `image_url[]`, `materials?`, `weight?`, `condition?` (`DS | VNDS | USED`, DB check) + `condition_grade?` (1–10; shown via `formatCondition` in `utils/condition.ts`), `box?`, `sku?`, `category?` (`apparel | footwear | accessories`).
 
 **`orders` table** (`Order`): `order_number` (`MTL-XXXXXX`), `customer_name`, `contact`, `total_price`, `status` (`waiting_for_payment | paid | processing | shipped | completed | cancelled` — see `STATUS_LABELS`/`STATUS_COLORS` in `lib/constants/order.ts`), `current_status_index`, `is_international`, `tracking_number`, `shipping_zone` (`Ukraine | International`), `created_at`, `items[]` (denormalized snapshot of cart line items at order time: name/selectedSize/price/cart_quantity — see `serializeCartItems`).
 
 **`object_requests` table** (admin-only RLS; written by the `request-object` edge function): `model`, `size?`, `budget?` (UAH), `contact`, `notes?`, `source_product_id?`, `status` (`new | searching | found | closed`), `admin_note?`, `image_paths[]` (up to 3 reference photos in the private `request-images` bucket; admins see them via signed URLs). Managed in the control room's REQUESTS page.
 
-**`reviews` table** (`Review`): `id`, `product_id?`, `order_id` (FK, one review per order — enforced client-side via `useReviewSubmission`, should also be enforced by a DB constraint/RLS policy), `author_name`, `rating`, `size_purchased?`, `body?`, `image_urls[]`, `created_at`. Review images go to the `review-images` Storage bucket under `${order_id}/${uuid}.${ext}`.
+**`reviews` table** (`Review`): `id`, `product_id?`, `order_id` (FK, one review per order — unique index `reviews_order_id_key`), `author_name`, `rating`, `size_purchased?`, `body?`, `image_urls[]`, `created_at`. Written only by the `submit-review` edge function (no browser insert policy, no browser uploads); the table has no public read policy. The site reads the `reviews_with_order_items` view, which leaves out `order_id`. Review images: `review-images` bucket (public read), `${order_id}/${uuid}.${ext}`.
 
-Currency: all prices are stored/entered in UAH. `useCurrencyStore` + `convertPrice`/`formatPrice` convert to CHF/EUR for display only, using **hardcoded exchange rates** (`CHF: 1/50`, `EUR: 1/45`) — these will drift from real rates over time and aren't fetched from any live source.
+Currency: everything is stored, shown and charged in UAH, formatted by `formatUAH` (`utils/price.ts`, "4,299 UAH" in every browser). The CHF/EUR switcher was removed on 2026-12-08: its fixed rates showed wrong prices.
+
+Public views (`classified_drops`, `reviews_with_order_items`) are read-only for `anon`/`authenticated`. Supabase grants every privilege on new objects in `public` by default, and a SECURITY DEFINER view that Postgres considers updatable lets those writes past RLS: **revoke insert/update/delete on every new view.**
 
 ## 7. Notable functionality
 
@@ -130,7 +132,6 @@ Currency: all prices are stored/entered in UAH. `useCurrencyStore` + `convertPri
 - **Product filtering (`ProductFilters`, `useFilters`, `filterUtils.ts`)** — client-side filter/sort over the full product list (no server-side pagination/filtering — all products are fetched up front by `useProductList`).
 - **Size guide (`SizeGuideModal`)** — static measurement reference modal, no data dependency.
 - **Search (`SearchModal`)** — opened from `Navbar`, debounced client-side search over the already-fetched product list.
-- **Currency switcher (`Navbar`)** — dropdown (UAH/CHF/EUR) backed by `useCurrencyStore`, persisted to localStorage, affects only display formatting (source of truth stays UAH).
 - **Encrypted text reveal (`ui/encrypted-text.tsx`)** — scrambles-then-reveals text character by character using `requestAnimationFrame`, triggered on scroll-into-view (`useInView` from `motion`); used for the brand wordmark across the site (landing page, navbar logo, welcome gate).
 
 ## 8. Tooling & process

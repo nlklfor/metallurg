@@ -24,6 +24,10 @@ All edge functions (`contact-form`, `track-order`, `nova-poshta-track`, `create-
 
 Policies for `products`/`orders`/`reviews` plus `is_admin()` are now committed as an idempotent snapshot (`supabase/migrations/20260819120000_rls_policy_snapshot.sql`). While auditing, found and dropped a live `"Public can insert orders"` policy that let the anon key insert directly into `orders` with an attacker-chosen price — a bypass of the `create-order` edge function from #1. Also ran `get_advisors` and pinned the missing `search_path` on `set_is_international` (`supabase/migrations/20260819120100_pin_search_path_set_is_international.sql`), closing a `function_search_path_mutable` warning.
 
+### 5. ~~Writable public view, open review inserts~~ ✅ Done (2026-12-08)
+
+Found in the 2026-12-07 audit. `classified_drops` was a single-table SECURITY DEFINER view with Supabase's default grants, so a visitor could change a classified product's `drop_at` / `stock_status` or insert products through it, past RLS; hotfixed by `20261208150000_views_read_only.sql` (both public views read-only). Reviews: anyone with an order id (shown on every public review) could insert reviews for any product, with any date and length, and upload files to `review-images`. Now only the `submit-review` edge function writes reviews and review photos (`20261208160000_reviews_via_edge_function.sql`), one per order, and the public view no longer exposes order ids. `track-order` and `submit-review` also cap wrong order numbers globally, so a faked `x-forwarded-for` can't be used to guess order numbers. Rule for new views: revoke writes from `anon`/`authenticated`.
+
 ---
 
 ## 🟡 Medium — Weak Points to Firm Up
@@ -75,8 +79,7 @@ The archive redesign (design file "METALLURG™ — Archive Redesign", PRs #72�
 - **Reviews per product.** Reviews are tied to an order, and `ARCHIVE_REVIEWS` (`src/lib/constants/archiveReviews.ts`) are hardcoded. Showing reviews on the product page needs `product_id` filled reliably (one review per order line, or a picker in `ReviewModal`) and the archive reviews mapped to product slugs.
 - **Review photos are crops of Instagram stories.** Fine for now. Replace with the customers' original photos if they send them.
 - **`_reviews/` is gitignored** (customers' handles and chats). Keep it out of commits.
-- **Leftover Switzerland mentions.** Zürich is gone from the copy and the zones are `Ukraine` / `International`, but the checkout country placeholder (`CheckoutModal`, "Switzerland"), the protocol text ("across Ukraine and Switzerland"), the About timeline and the CHF currency still mention it. Fine if Swiss customers stay a target; otherwise swap the wording.
-- **Hardcoded exchange rates** (`useCurrencyStore`: CHF 1/50, EUR 1/45). They drift. Either update them by hand now and then or fetch a rate daily (cron + table).
+- **Leftover Switzerland mentions.** Zürich is gone from the copy and the zones are `Ukraine` / `International`, but the checkout country placeholder (`CheckoutModal`, "Switzerland"), the protocol text ("across Ukraine and Switzerland"), and the About timeline still mention it. Fine if Swiss customers stay a target; otherwise swap the wording.
 - ~~**Bundle size.**~~ ✅ Every page except the landing is its own chunk (prefetched after load); the gate's 3D logo and the tracking map load only when needed. Main bundle 1.9 MB → 0.6 MB (567 → 180 KB gzipped).
 - **Custom domain.** When it's bought: `VITE_SITE_URL`, `public/robots.txt`, the URLs in `index.html`, Search Console property, `ALLOWED_ORIGINS` secret (#2).
 - **Admin side** still has the old look; redesign it last.

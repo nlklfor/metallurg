@@ -105,7 +105,7 @@ Two motion systems are layered:
 
 ### b) Raw CSS keyframes — effect-driven, in `index.css`
 
-- `animate-enter` / `animate-leave` (Tailwind v4 `@utility`) — generic 0.2s/0.15s fade+slide, used for lightweight dropdowns (e.g. the currency selector).
+- `animate-enter` / `animate-leave` (Tailwind v4 `@utility`) — generic 0.2s/0.15s fade+slide, used for lightweight dropdowns.
 - `animate-toast-in` / `animate-toast-out` — custom toast slide-from-right with a snappy `cubic-bezier(0.16, 1, 0.3, 1)` in / sharper `cubic-bezier(0.7, 0, 0.84, 0)` out, applied in `useActionToast`.
 - `animate-blink-cursor` — 1.2s step-end infinite opacity blink, used for terminal cursor characters (boot log, typing animation cursor).
 - **Welcome gate effects** (`index.css`): film grain (`.gate-grain`, SVG turbulence + 0.3s stepped jitter) and the **exit glitch** (`.gate-root--exit`: brightness/contrast/invert keyframes ending in a cut to black) when ENTER_ARCHIVE is pressed. The rest of the gate is Tailwind.
@@ -121,15 +121,14 @@ Two motion systems are layered:
 
 All follow the same modal pattern from §4a (backdrop + panel, body-scroll-lock, Escape-to-close, backdrop-click-to-close) unless noted:
 
-| Component                | Purpose                                                                                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `CheckoutModal`          | Multi-step checkout (form/submitting/success/error)                                                                                 |
-| `TrackModal` (tracking/) | Dark. Order code lookup (`initialCode` prop), status pipeline, then `NpTrackingPanel` (route map with city nodes, `uaCities.ts`)    |
-| `ReviewModal`            | Dark. Panel on desktop, two steps on phones; rating 1–5, up to 3 photos (8 MB each); done / ALREADY_REPORTED / REPORT_NOT_SENT      |
-| `SearchModal`            | Global product search, debounced                                                                                                    |
-| `SizeGuideModal`         | Static measurement reference table                                                                                                  |
-| Navbar currency dropdown | Lighter-weight (not a full modal) — absolutely-positioned panel, closes on outside-click via a `mousedown` listener + ref check     |
-| Navbar mobile menu       | Full-screen overlay (`fixed inset-0 z-[60]`), slide-in nav links + currency selector, closes on link click or explicit close button |
+| Component                | Purpose                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CheckoutModal`          | Multi-step checkout (form/submitting/success/error)                                                                                              |
+| `TrackModal` (tracking/) | Dark. Order code lookup (`initialCode` prop), status pipeline, then `NpTrackingPanel` (route map with city nodes, `uaCities.ts`)                 |
+| `ReviewModal`            | Dark. Panel on desktop, two steps on phones; rating 1–5, up to 3 photos (20 MB each before shrinking); done / ALREADY_REPORTED / REPORT_NOT_SENT |
+| `SearchModal`            | Global product search, debounced                                                                                                                 |
+| `SizeGuideModal`         | Static measurement reference table                                                                                                               |
+| Navbar mobile menu       | Full-screen overlay (`fixed inset-0 z-[60]`), slide-in nav links, closes on link click or explicit close button                                  |
 
 Toasts (`useActionToast`) are a distinct, non-modal overlay pattern: bottom-of-stack `react-hot-toast` positioned `top-right`, fully custom card render (not the library's default UI) — black card, 3px colored accent bar on the left keyed to success/error/warning, small `// status:` label line, optional product thumbnail, explicit close button.
 

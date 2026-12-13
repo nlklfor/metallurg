@@ -1,17 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLoadoutDrawer } from "@/stores/useLoadoutDrawer";
 import { Link, NavLink } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import type { NavbarProps } from "@/interfaces";
 import { NAV_LINKS } from "@/lib/constants/navigation";
 import { useCartStore } from "@/stores/useCartStore";
-import { useCurrencyStore, CURRENCIES, type CurrencyCode } from "@/stores/useCurrencyStore";
 import SearchModal from "@/components/search/SearchModal";
 import Wordmark from "@/components/brand/Wordmark";
 import { cn } from "@/lib/utils";
 import { DURATION, EASE_MTL } from "@/lib/motion";
-
-const CURRENCY_KEYS: CurrencyCode[] = ["UAH", "CHF", "EUR"];
 
 // Two themes, one structure. ARCHIVE pages (inventory, loadout, orders,
 // contact, about) are light; OBJECT pages (product, protocol) are dark.
@@ -56,30 +53,10 @@ function SearchIcon() {
 export default function Navbar({ variant = "light" }: NavbarProps) {
   const t = THEMES[variant];
   const cartCount = useCartStore((s) => s.items.reduce((n, i) => n + i.cart_quantity, 0));
-  const currency = useCurrencyStore((s) => s.currency);
-  const setCurrency = useCurrencyStore((s) => s.setCurrency);
 
   const [searchOpen, setSearchOpen] = useState(false);
-  const [currencyOpen, setCurrencyOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const openLoadout = useLoadoutDrawer((st) => st.setOpen);
-  const currencyRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!currencyOpen) return;
-    const onClick = (e: MouseEvent) => {
-      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
-        setCurrencyOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setCurrencyOpen(false);
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [currencyOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -91,47 +68,6 @@ export default function Navbar({ variant = "light" }: NavbarProps) {
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
-
-  const currencyMenu = (
-    <div ref={currencyRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setCurrencyOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={currencyOpen}
-        className={cn("h-11 px-1 tracking-[0.15em] transition-colors", t.hoverText)}
-      >
-        {currency} <span aria-hidden="true">▾</span>
-      </button>
-      {currencyOpen && (
-        <ul
-          role="listbox"
-          aria-label="Currency"
-          className={cn("absolute right-0 top-full z-50 min-w-[140px] border", t.bar)}
-        >
-          {CURRENCY_KEYS.map((key) => (
-            <li key={key}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={currency === key}
-                onClick={() => {
-                  setCurrency(key);
-                  setCurrencyOpen(false);
-                }}
-                className={cn(
-                  "h-11 w-full px-4 text-left text-[11px] tracking-[0.15em] transition-colors",
-                  currency === key ? "font-bold" : cn(t.dim, t.hoverText)
-                )}
-              >
-                {CURRENCIES[key].label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 
   return (
     <>
@@ -174,7 +110,6 @@ export default function Navbar({ variant = "light" }: NavbarProps) {
             >
               <SearchIcon />
             </button>
-            {currencyMenu}
             <button
               type="button"
               onClick={() => openLoadout(true)}
@@ -186,7 +121,7 @@ export default function Navbar({ variant = "light" }: NavbarProps) {
           </div>
         </div>
 
-        {/* Mobile — 56px top bar: [ MENU ] · wordmark · currency */}
+        {/* Mobile — 56px top bar: [ MENU ] / wordmark / loadout */}
         <div className="grid h-topbar grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 md:hidden">
           <button
             type="button"
@@ -200,7 +135,28 @@ export default function Navbar({ variant = "light" }: NavbarProps) {
           <Link to="/" aria-label="METALLURG™ — home" className="text-lg">
             <Wordmark encryptedClassName={t.scramble} />
           </Link>
-          <div className="justify-self-end">{currencyMenu}</div>
+          {/* Phones have no drawer: the /loadout page instead. */}
+          <Link
+            to="/loadout"
+            aria-label={`Loadout, ${cartCount} items`}
+            className={cn(
+              "flex h-11 min-w-11 items-center justify-center gap-1.5 justify-self-end px-1 tracking-[0.15em] transition-colors",
+              t.hoverText
+            )}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden="true"
+            >
+              <path d="M4 8h16v12H4zM8 8V4h8v4" />
+            </svg>
+            [{cartCount}]
+          </Link>
         </div>
       </nav>
 
@@ -263,26 +219,6 @@ export default function Navbar({ variant = "light" }: NavbarProps) {
                 </motion.li>
               ))}
             </ul>
-
-            <div className="mt-auto px-4 pb-10">
-              <p className={cn("eyebrow mb-3", t.dim)}>// CURRENCY</p>
-              <div className="flex gap-2">
-                {CURRENCY_KEYS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setCurrency(key)}
-                    aria-pressed={currency === key}
-                    className={cn(
-                      "h-11 flex-1 border text-[11px] tracking-[0.15em] transition-colors",
-                      currency === key ? t.pill : t.rule
-                    )}
-                  >
-                    {key}
-                  </button>
-                ))}
-              </div>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

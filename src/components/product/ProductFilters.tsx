@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { DURATION, EASE_MTL } from "@/lib/motion";
 import { useDebounce } from "@/hooks/useDebounce";
 import { activeFilterCount } from "@/utils/filterUtils";
-import { formatPrice, useCurrencyStore } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 
 // Inventory filters (design file: Inventory-D sidebar, Inventory-M toolbar,
 // InventoryStates 01 filter sheet). Filters apply live; the sheet's CTA shows
@@ -58,7 +58,6 @@ function PriceRange({
   onFilterChange,
   bounds,
 }: Pick<ProductFiltersProps, "filters" | "onFilterChange"> & { bounds: [number, number] }) {
-  const currency = useCurrencyStore((s) => s.currency);
   const clamp = (range: [number, number]): [number, number] => [
     Math.max(bounds[0], Math.min(range[0], bounds[1])),
     Math.min(bounds[1], Math.max(range[1], bounds[0])),
@@ -109,8 +108,8 @@ function PriceRange({
         ))}
       </SliderPrimitive.Root>
       <div className="flex justify-between text-[11px] tabular-nums">
-        <span>{formatPrice(local[0], currency)}</span>
-        <span>{formatPrice(local[1], currency)}</span>
+        <span>{formatUAH(local[0])}</span>
+        <span>{formatUAH(local[1])}</span>
       </div>
     </div>
   );

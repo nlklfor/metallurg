@@ -1,5 +1,5 @@
 import { Document, Page, View, Text, StyleSheet } from "@react-pdf/renderer";
-import { convertPrice } from "@/stores/useCurrencyStore";
+import { formatUAH } from "@/utils/price";
 
 export interface ReceiptData {
   orderNumber: string;
@@ -15,15 +15,6 @@ export interface ReceiptData {
   deliveryCost?: number;
   total: number;
   date: string;
-  currency: "UAH" | "CHF" | "EUR";
-}
-
-// Prices are stored in UAH; CHF/EUR use the same display rates as the rest of
-// the site (useCurrencyStore). The old version divided by 100, which turned
-// 7,299 UAH into "CHF 72.99".
-function fmt(priceInUAH: number, currency: "UAH" | "CHF" | "EUR"): string {
-  if (currency === "UAH") return `${priceInUAH.toLocaleString("uk-UA")} UAH`;
-  return `${currency} ${convertPrice(priceInUAH, currency).toFixed(2)}`;
 }
 
 function fmtDate(iso: string): string {
@@ -200,7 +191,7 @@ export default function ReceiptDocument({ data }: { data: ReceiptData }) {
               {item.cart_quantity ?? 1}
             </Text>
             <Text style={[s.colPrice, { fontSize: 9, textAlign: "right" }]}>
-              {fmt(item.price * (item.cart_quantity ?? 1), data.currency)}
+              {formatUAH(item.price * (item.cart_quantity ?? 1))}
             </Text>
           </View>
         ))}
@@ -209,7 +200,7 @@ export default function ReceiptDocument({ data }: { data: ReceiptData }) {
           <View style={[s.tableRow, { marginTop: 4 }]}>
             <Text style={[s.colProduct, { fontSize: 9 }]}>DELIVERY (NOVA POSHTA)</Text>
             <Text style={[s.colPrice, { fontSize: 9, textAlign: "right" }]}>
-              {fmt(data.deliveryCost, data.currency)}
+              {formatUAH(data.deliveryCost)}
             </Text>
           </View>
         ) : null}
@@ -219,7 +210,7 @@ export default function ReceiptDocument({ data }: { data: ReceiptData }) {
         {/* Total */}
         <View style={s.totalRow}>
           <Text style={s.totalLabel}>TOTAL</Text>
-          <Text style={s.totalValue}>{fmt(data.total, data.currency)}</Text>
+          <Text style={s.totalValue}>{formatUAH(data.total)}</Text>
         </View>
 
         {/* Track note */}
