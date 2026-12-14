@@ -6,6 +6,8 @@ import { normalizeUaPhone } from "@/utils/phone";
 import { computeTotal } from "@/utils/computeTotal";
 import { CREATE_ORDER_URL } from "@/lib/constants/order";
 import { fetchDeliveryCostPreview } from "@/api/novaPoshta";
+import { checkPromo, PromoCheckError } from "@/api/promo";
+import { computeDiscount, meetsMinOrder, type Promo } from "@/utils/promo";
 import type { NPCity, NPWarehouse, OrderStep, ShippingZone } from "@/interfaces";
 
 export interface ConfirmedOrder {
@@ -16,6 +18,8 @@ export interface ConfirmedOrder {
   shipping_zone: string;
   total_price: number;
   delivery_cost: number | null;
+  promo_code?: string | null;
+  discount?: number;
   items: Array<{
     name: string;
     selectedSize: string | number;
@@ -36,6 +40,17 @@ const ERROR_MESSAGES: Record<string, string> = {
   NP_DELIVERY_COST_FAILED: "Couldn't calculate delivery cost right now. Please try again shortly.",
   PRODUCT_NOT_FOUND: "One of the items in your loadout is no longer available.",
   ORDER_CREATION_FAILED: "Something went wrong creating your order. Please try again.",
+  PROMO_NOT_FOUND: "That promo code is no longer active. Remove it and try again.",
+  PROMO_USED_UP: "That promo code has just been used up. Remove it and try again.",
+  PROMO_MIN_ORDER: "Your order is below the promo code's minimum. Remove it and try again.",
+};
+
+const PROMO_MESSAGES: Record<string, string> = {
+  INVALID: "CODE_NOT_FOUND",
+  NOT_FOUND: "CODE_NOT_FOUND",
+  USED_UP: "CODE_USED_UP",
+  RATE_LIMITED: "TOO_MANY_ATTEMPTS — try again in a few minutes",
+  INTERNAL: "COULDN'T_CHECK_CODE — try again",
 };
 
 export function useCheckout() {
@@ -68,13 +83,43 @@ export function useCheckout() {
   const [country, setCountry] = useState("");
   const [intlCity, setIntlCity] = useState("");
 
+  // Promo: checked by check-promo for the preview; create-order re-checks it
+  // and computes the real discount inside the order transaction.
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<Promo | null>(null);
+  const [isCheckingPromo, setIsCheckingPromo] = useState(false);
+  const [promoError, setPromoError] = useState("");
+
   const isUkraine = zone === "Ukraine";
   // Only surface delivery-cost state while it's actually relevant — avoids
   // showing a stale value from a previous city/zone selection.
   const showDelivery = isUkraine && selectedCity !== null;
   const effectiveDeliveryCost = showDelivery ? deliveryCost : null;
   const effectiveIsCalculatingDelivery = showDelivery && isCalculatingDelivery;
-  const finalTotal = itemsTotal + (isUkraine ? (effectiveDeliveryCost ?? 0) : 0);
+  const promoBelowMin = promo !== null && !meetsMinOrder(itemsTotal, promo);
+  const discount = promo && !promoBelowMin ? computeDiscount(itemsTotal, promo) : 0;
+  const finalTotal = itemsTotal - discount + (isUkraine ? (effectiveDeliveryCost ?? 0) : 0);
+
+  const applyPromo = async () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code || isCheckingPromo) return;
+    setIsCheckingPromo(true);
+    setPromoError("");
+    try {
+      setPromo(await checkPromo(code));
+      setPromoInput("");
+    } catch (err) {
+      const key = err instanceof PromoCheckError ? err.code : "INTERNAL";
+      setPromoError(PROMO_MESSAGES[key] ?? PROMO_MESSAGES.INTERNAL);
+    } finally {
+      setIsCheckingPromo(false);
+    }
+  };
+
+  const removePromo = () => {
+    setPromo(null);
+    setPromoError("");
+  };
 
   const normalizedPhone = normalizeUaPhone(phone);
   const isFormValid =
@@ -133,6 +178,9 @@ export function useCheckout() {
     setIntlCity("");
     setErrorMsg("");
     setConfirmedOrder(null);
+    setPromo(null);
+    setPromoInput("");
+    setPromoError("");
   };
 
   const handleClose = (onClose: () => void) => {
@@ -162,6 +210,8 @@ export function useCheckout() {
           }
         : { country: country.trim(), city: intlCity.trim() }),
       items: serializedItems,
+      // A code below its minimum is shown as not applied and not sent.
+      ...(promo && !promoBelowMin && { promo_code: promo.code }),
     };
 
     try {
@@ -174,6 +224,9 @@ export function useCheckout() {
       const json = await res.json();
 
       if (!res.ok || json.error) {
+        // The code changed since it was checked (paused, used up): drop it so
+        // the next attempt goes through without it.
+        if (typeof json.error === "string" && json.error.startsWith("PROMO_")) setPromo(null);
         setErrorMsg(ERROR_MESSAGES[json.error] ?? "Something went wrong. Please try again.");
         setStep("error");
         return;
@@ -225,6 +278,18 @@ export function useCheckout() {
     items,
     total: finalTotal,
     itemsTotal,
+    promoInput,
+    setPromoInput: (v: string) => {
+      setPromoInput(v);
+      setPromoError("");
+    },
+    promo,
+    promoBelowMin,
+    discount,
+    isCheckingPromo,
+    promoError,
+    applyPromo,
+    removePromo,
     handleSubmit,
     handleClose,
   };

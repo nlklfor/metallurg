@@ -13,6 +13,8 @@ export interface ReceiptData {
     cart_quantity?: number;
   }>;
   deliveryCost?: number;
+  promoCode?: string | null;
+  discount?: number;
   total: number;
   date: string;
 }
@@ -195,6 +197,15 @@ export default function ReceiptDocument({ data }: { data: ReceiptData }) {
             </Text>
           </View>
         ))}
+
+        {data.discount ? (
+          <View style={[s.tableRow, { marginTop: 4 }]}>
+            <Text style={[s.colProduct, { fontSize: 9 }]}>PROMO {data.promoCode}</Text>
+            <Text style={[s.colPrice, { fontSize: 9, textAlign: "right" }]}>
+              -{formatUAH(data.discount)}
+            </Text>
+          </View>
+        ) : null}
 
         {data.deliveryCost ? (
           <View style={[s.tableRow, { marginTop: 4 }]}>

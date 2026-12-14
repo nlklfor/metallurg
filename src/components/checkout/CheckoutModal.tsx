@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { useCheckout } from "@/hooks/useCheckout";
 import { SHIPPING_ZONES } from "@/lib/constants/index";
 import { formatUAH } from "@/utils/price";
+import { formatPromoValue } from "@/utils/promo";
 import type { CheckoutModalProps, NPCity, NPWarehouse } from "@/interfaces";
 import AsyncCombobox from "@/components/checkout/AsyncCombobox";
 import { searchCities, searchWarehouses } from "@/api/novaPoshta";
@@ -123,12 +124,84 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     </div>
   );
 
+  // Promo code: checked by check-promo for this preview; the order re-checks it.
+  const promoField = (
+    <div className="flex flex-col gap-1.5">
+      <span className={label}>// PROMO_CODE</span>
+      {c.promo ? (
+        <div className="flex h-11 items-center justify-between border border-ink pl-3 text-[12px]">
+          <span className="font-semibold tracking-[0.08em]">
+            {c.promo.code}{" "}
+            <span className="font-normal text-dim">/ {formatPromoValue(c.promo)}</span>
+          </span>
+          <button
+            type="button"
+            onClick={c.removePromo}
+            disabled={busy}
+            aria-label="Remove promo code"
+            className="flex h-11 w-11 items-center justify-center text-[15px] transition-colors hover:bg-ink hover:text-paper"
+          >
+            ×
+          </button>
+        </div>
+      ) : (
+        <div className="flex h-11">
+          <input
+            value={c.promoInput}
+            onChange={(e) =>
+              c.setPromoInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void c.applyPromo();
+              }
+            }}
+            placeholder="ENTER_CODE"
+            maxLength={32}
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={busy}
+            aria-label="Promo code"
+            aria-invalid={!!c.promoError}
+            className="h-full min-w-0 flex-1 border border-r-0 border-rule bg-transparent px-3 text-[16px] uppercase tracking-[0.08em] outline-none transition-colors placeholder:text-dim-dark focus:border-ink lg:text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => void c.applyPromo()}
+            disabled={busy || c.isCheckingPromo || c.promoInput.trim().length < 3}
+            className="h-full border border-ink px-4 text-[11px] font-bold tracking-[0.15em] transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink"
+          >
+            {c.isCheckingPromo ? "…" : "APPLY"}
+          </button>
+        </div>
+      )}
+      {c.promoError && (
+        <span role="alert" className="text-[11px] tracking-[0.08em] text-[#B91C1C]">
+          // {c.promoError}
+        </span>
+      )}
+      {c.promo && c.promoBelowMin && (
+        <span className="text-[11px] tracking-[0.08em] text-[#B91C1C]">
+          // MIN_ORDER {formatUAH(c.promo.min_order ?? 0)} — NOT_APPLIED
+        </span>
+      )}
+    </div>
+  );
+
   const totals = (
     <div className="flex flex-col gap-2.5 text-[12px]">
       <div className="flex justify-between">
         <span className="text-dim">SUBTOTAL</span>
         <span className="tabular-nums">{formatUAH(c.itemsTotal)}</span>
       </div>
+      {c.discount > 0 && c.promo && (
+        <div className="flex justify-between gap-3">
+          <span className="text-dim">PROMO {c.promo.code}</span>
+          <span className="tabular-nums">−{formatUAH(c.discount)}</span>
+        </div>
+      )}
       <div className="flex justify-between gap-3">
         <span className="text-dim">
           DELIVERY {c.isUkraine ? "(NOVA POSHTA)" : "(INTERNATIONAL)"}
@@ -343,6 +416,9 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         )}
       </AnimatePresence>
 
+      {/* Phones: here in the form, so the pinned footer stays short. */}
+      <div className="lg:hidden">{promoField}</div>
+
       <p className="text-[11px] leading-relaxed text-dim">
         Pre-order units ship in 10–14 days, in-stock units on confirmation. Payment details follow
         in Telegram.
@@ -425,6 +501,12 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               </span>
             </div>
           ))}
+          {!!c.confirmedOrder.discount && (
+            <div className="flex justify-between gap-3 text-dim">
+              <span>PROMO {c.confirmedOrder.promo_code}</span>
+              <span className="tabular-nums">−{formatUAH(c.confirmedOrder.discount)}</span>
+            </div>
+          )}
           <div className="flex justify-between border-t border-rule pt-1.5 font-bold">
             <span>TOTAL</span>
             <span className="tabular-nums">{formatUAH(c.confirmedOrder.total_price)}</span>
@@ -456,6 +538,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   zone: c.confirmedOrder.shipping_zone,
                   items: c.confirmedOrder.items,
                   deliveryCost: c.confirmedOrder.delivery_cost ?? 0,
+                  promoCode: c.confirmedOrder.promo_code ?? null,
+                  discount: c.confirmedOrder.discount ?? 0,
                   total: c.confirmedOrder.total_price,
                   date: c.confirmedOrder.created_at,
                 }}
@@ -560,6 +644,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 <div className="hidden flex-col gap-3.5 overflow-y-auto bg-[#FAFAFA] p-7 lg:flex">
                   <p className={label}>// ORDER_SUMMARY</p>
                   {lines}
+                  <div className="h-px bg-rule" />
+                  {promoField}
                   <div className="h-px bg-rule" />
                   {totals}
                   <div className="mt-2">{confirm}</div>

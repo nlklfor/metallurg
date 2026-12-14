@@ -29,6 +29,9 @@ export interface OrderConfirmationEmailProps {
   itemsTotal: number;
   deliveryCost: number;
   totalPrice: number;
+  /** Promo code and what it took off the items (UAH); 0 when none. */
+  promoCode?: string | null;
+  discount?: number;
   shippingZone: "Ukraine" | "International";
   city: string | null;
   npBranch: string | null;
@@ -45,6 +48,8 @@ export const OrderConfirmationEmail = ({
   itemsTotal,
   deliveryCost,
   totalPrice,
+  promoCode = null,
+  discount = 0,
   shippingZone,
   city,
   npBranch,
@@ -100,6 +105,16 @@ export const OrderConfirmationEmail = ({
             <Text style={summaryValue}>{formatUAH(itemsTotal)}</Text>
           </Column>
         </Row>
+        {discount > 0 && (
+          <Row>
+            <Column>
+              <Text style={summaryLabel}>PROMO {promoCode}</Text>
+            </Column>
+            <Column align="right">
+              <Text style={summaryValue}>−{formatUAH(discount)}</Text>
+            </Column>
+          </Row>
+        )}
         {shippingZone === "Ukraine" && (
           <Row>
             <Column>
