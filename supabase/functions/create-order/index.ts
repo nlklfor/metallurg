@@ -62,6 +62,8 @@ interface OwnerAlert {
   country: string | null;
   items: { name: string; selectedSize: string | number | null; cart_quantity: number }[];
   deliveryCost: number;
+  promoCode: string | null;
+  discount: number;
   totalPrice: number;
 }
 
@@ -86,6 +88,7 @@ async function sendOwnerAlert(a: OwnerAlert): Promise<void> {
     `ITEMS:`,
     ...a.items.map((i) => `  ${i.name} x${i.cart_quantity} (size: ${i.selectedSize ?? "—"})`),
     ``,
+    ...(a.discount ? [`PROMO: ${a.promoCode} (-${a.discount} UAH)`] : []),
     ...(a.deliveryCost ? [`DELIVERY: ${a.deliveryCost} UAH`] : []),
     `TOTAL: ${a.totalPrice} UAH`,
   ];
@@ -134,8 +137,12 @@ interface CreateOrderRequest {
   warehouse_ref?: string;
   recipient_phone?: string;
   country?: string;
+  promo_code?: string;
   items: IncomingItem[];
 }
+
+// Promo errors raised by create_order(); the discount itself is computed there.
+const PROMO_CODE_RE = /^[A-Z0-9_-]{3,32}$/;
 
 async function callNovaPoshta(
   modelName: string,
@@ -241,6 +248,13 @@ Deno.serve(async (req: Request) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    const promoCode = body.promo_code?.trim().toUpperCase() || null;
+    if (promoCode && !PROMO_CODE_RE.test(promoCode)) {
+      return new Response(JSON.stringify({ error: "PROMO_NOT_FOUND" }), {
+        status: 409,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     // Free-text field; cap it so it can't bloat the order row or the alert.
     const country = body.country?.trim().slice(0, 64) || null;
     const customerEmail = body.customer_email?.trim() || null;
@@ -316,6 +330,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Gross total; create_order() subtracts the promo discount itself.
     const totalPrice = itemsTotal + deliveryCost;
 
     // --- Create order (atomic stock decrement + insert), retry order_number collisions ---
@@ -340,6 +355,7 @@ Deno.serve(async (req: Request) => {
         p_warehouse_ref:
           body.shipping_zone === "Ukraine" ? (body.warehouse_ref?.slice(0, 64) ?? null) : null,
         p_recipient_phone: recipientPhone,
+        p_promo_code: promoCode,
       });
       if (error) {
         lastError = error;
@@ -361,6 +377,13 @@ Deno.serve(async (req: Request) => {
             product_id: productId,
             size: size || null,
           }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (msg.startsWith("PROMO_")) {
+        const [code, minOrder] = msg.split(":");
+        return new Response(
+          JSON.stringify({ error: code, min_order: minOrder ? Number(minOrder) : undefined }),
           { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -391,7 +414,9 @@ Deno.serve(async (req: Request) => {
       country: body.shipping_zone === "International" ? country : null,
       items: serverItems,
       deliveryCost,
-      totalPrice,
+      promoCode: order.promo_code ?? null,
+      discount: order.discount ?? 0,
+      totalPrice: order.total_price,
     });
 
     // Confirmation email is best-effort — the order already exists — so a
@@ -409,7 +434,9 @@ Deno.serve(async (req: Request) => {
             items: emailItems,
             itemsTotal,
             deliveryCost,
-            totalPrice,
+            totalPrice: order.total_price,
+            promoCode: order.promo_code ?? null,
+            discount: order.discount ?? 0,
             shippingZone: body.shipping_zone,
             city:
               body.shipping_zone === "Ukraine" ? (body.city ?? null) : (body.city?.trim() ?? null),

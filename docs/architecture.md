@@ -66,7 +66,7 @@ src/
 api/             Vercel functions: meta.ts (meta tags for bots), sitemap.ts
 public/          404/ (Blender render: webm, animated + still webp), reviews/ (archive review photos), icons, og image, robots.txt, webmanifest
 supabase/
-  functions/     contact-form, request-object, create-order, track-order, nova-poshta-search, nova-poshta-track, nova-poshta-ttn, _shared
+  functions/     contact-form, request-object, submit-review, check-promo, create-order, track-order, nova-poshta-search, nova-poshta-track, nova-poshta-ttn, _shared
   migrations/    Schema changes; schema.sql is a snapshot, not a migration
 ```
 
@@ -98,7 +98,7 @@ Each hook owns one page/feature's state + Supabase calls, keeping the correspond
 - **`useProductDetails(slug)`** — fetches one product by slug, re-fetches on slug change.
 - **`useFilters`** — local-only filter state (sort, sizes, price range, category), no URL sync.
 - **`useDebounce`** — generic debounce utility, used for search input.
-- **`useCheckout`** — the entire checkout flow: form state (name/contact/zone/city/np_branch), validity, submit (POST to `create-order`, which prices, inserts and notifies server-side), step machine (`form → submitting → success/error`).
+- **`useCheckout`** — the entire checkout flow: form state (name/contact/zone/city/np_branch), validity, submit (POST to `create-order`, which prices, inserts and notifies server-side), promo code (preview via `check-promo`, discount from `utils/promo.ts` `computeDiscount`), step machine (`form → submitting → success/error`).
 - **`useTrackOrder`** — POSTs an order number to the `track-order` edge function, returns the order or a not-found error.
 - **`useContact`** — contact form state + POST to `contact-form` edge function.
 - **`useRequestObject`** — REQUEST_OBJECT form state + up to 3 photos (shrunk to ≤1600 px JPEG in the browser by `utils/image.ts`, which also strips EXIF) + multipart POST to `request-object` (inserts into `object_requests`, rate limited 3/10 min, Telegram alert to the owner).
@@ -112,6 +112,8 @@ Each hook owns one page/feature's state + Supabase calls, keeping the correspond
 **`products` table** (`ProductType`): `id`, `name`, `description?`, `price` (in UAH), `sizes` (numbers or strings), `stock_status` (`in_stock | out_of_stock | pre_order`), `is_new`, `slug`, `quantity`, `size_stock?` (per-size stock map; caps cart quantity — stock counts are not shown to customers), `image_url[]`, `materials?`, `weight?`, `condition?` (`DS | VNDS | USED`, DB check) + `condition_grade?` (1–10; shown via `formatCondition` in `utils/condition.ts`), `box?`, `sku?`, `category?` (`apparel | footwear | accessories`).
 
 **`orders` table** (`Order`): `order_number` (`MTL-XXXXXX`), `customer_name`, `contact`, `total_price`, `status` (`waiting_for_payment | paid | processing | shipped | completed | cancelled` — see `STATUS_LABELS`/`STATUS_COLORS` in `lib/constants/order.ts`), `current_status_index`, `is_international`, `tracking_number`, `shipping_zone` (`Ukraine | International`), `created_at`, `items[]` (denormalized snapshot of cart line items at order time: name/selectedSize/price/cart_quantity — see `serializeCartItems`).
+
+**`promo_codes` table** (admin-only RLS; managed in the control room's PROMOS page): `code` (upper case, `A-Z0-9_-`, 3–32), `kind` (`percent | fixed`), `value` (1–90 % or UAH), `max_uses?`, `uses`, `min_order?` (items subtotal, UAH), `active`, `note?`. The discount applies to items only, never delivery. `check-promo` (rate limited, global cap on unknown codes) answers the checkout preview; `create-order` passes the code to `create_order()`, which locks the row, checks active / uses / minimum, computes the discount with `promo_discount()` (same rule as `computeDiscount`), counts the use and stores `orders.promo_code` + `orders.discount` in the same transaction as the stock decrement. `orders.total_price` is net of the discount. Used codes can't be deleted in admin (pause instead).
 
 **`object_requests` table** (admin-only RLS; written by the `request-object` edge function): `model`, `size?`, `budget?` (UAH), `contact`, `notes?`, `source_product_id?`, `status` (`new | searching | found | closed`), `admin_note?`, `image_paths[]` (up to 3 reference photos in the private `request-images` bucket; admins see them via signed URLs). Managed in the control room's REQUESTS page.
 

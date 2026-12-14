@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-12-08, after migration 20261208160000_reviews_via_edge_function.
+-- Snapshot taken 2026-12-13, after migration 20261213180000_promo_codes.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -99,6 +99,24 @@ create table public.products (
   constraint products_condition_grade_check check (condition_grade is null or condition_grade between 1 and 10)
 );
 
+-- Promo codes: percent or fixed UAH off the ITEMS (never delivery), optional
+-- total-use limit and minimum items subtotal. Admin-only; checked by the
+-- check-promo edge function, applied and counted inside create_order().
+create table public.promo_codes (
+  code text primary key check (code ~ '^[A-Z0-9_-]{3,32}$'),     -- stored upper case
+  kind text not null check (kind in ('percent', 'fixed')),
+  value integer not null check (
+    (kind = 'percent' and value between 1 and 90)
+    or (kind = 'fixed' and value between 1 and 1000000)            -- UAH
+  ),
+  max_uses integer check (max_uses is null or max_uses > 0),        -- null = unlimited
+  uses integer not null default 0 check (uses >= 0),
+  min_order integer check (min_order is null or min_order > 0),     -- items subtotal, UAH
+  active boolean not null default true,
+  note text check (char_length(note) <= 200),                       -- admin-only
+  created_at timestamp with time zone not null default now()
+);
+
 -- REQUEST_OBJECT: requests for pieces that aren't in the archive. Written only
 -- by the request-object edge function; the owner replies to `contact` by hand.
 create table public.object_requests (
@@ -152,7 +170,10 @@ create table public.orders (
   customer_chat_id bigint,             -- Telegram chat subscribed to status updates (bot)
   notified_state text,                 -- last "<status>|<ttn>" the bot sent to that chat
   customer_widget_message_id bigint,   -- Telegram live tracker widget message in that chat
+  promo_code text,                     -- code used (promo_codes.code at the time), or null
+  discount integer default 0 not null, -- UAH taken off the items; total_price is net
   constraint orders_pkey primary key (id),
+  constraint orders_discount_check check (discount >= 0),
   constraint orders_order_number_key unique (order_number)
 );
 
@@ -211,24 +232,32 @@ as $function$
   );
 $function$;
 
+-- Same rule as src/utils/promo.ts computeDiscount (keep in sync).
+create or replace function public.promo_discount(p_kind text, p_value integer, p_subtotal bigint)
+returns integer
+language sql
+immutable
+set search_path to 'public'
+as $$
+  select case
+    when p_subtotal <= 0 then 0
+    when p_kind = 'percent' then floor(p_subtotal * p_value / 100.0)::integer
+    else least(p_value, p_subtotal)::integer
+  end;
+$$;
+
 -- Called only by the create-order edge function: decrements stock atomically
--- (per size when size_stock is set) and inserts the order.
+-- (per size when size_stock is set), applies and counts a promo code, and
+-- inserts the order — all in one transaction.
 create or replace function public.create_order(
-  p_order_number text,
-  p_customer_name text,
-  p_contact text,
-  p_shipping_zone text,
-  p_city text,
-  p_np_branch text,
-  p_items jsonb,
-  p_total_price bigint,
-  p_delivery_cost integer default 0,
-  p_customer_email text default null,
-  p_country text default null,
-  p_city_ref text default null,
-  p_warehouse_ref text default null,
-  p_recipient_phone text default null
-) returns public.orders
+  p_order_number text, p_customer_name text, p_contact text, p_shipping_zone text,
+  p_city text, p_np_branch text, p_items jsonb, p_total_price bigint,
+  p_delivery_cost integer default 0, p_customer_email text default null,
+  p_country text default null, p_city_ref text default null,
+  p_warehouse_ref text default null, p_recipient_phone text default null,
+  p_promo_code text default null
+)
+returns orders
 language plpgsql
 security definer
 set search_path to 'public'
@@ -236,6 +265,7 @@ as $function$
 declare
   v_item jsonb; v_product_id uuid; v_size text; v_qty integer;
   v_has_size boolean; v_rows integer; v_order public.orders;
+  v_promo public.promo_codes; v_subtotal bigint; v_discount integer := 0; v_code text;
 begin
   if jsonb_array_length(p_items) = 0 then raise exception 'EMPTY_ORDER'; end if;
 
@@ -266,20 +296,41 @@ begin
     if v_rows = 0 then raise exception 'INSUFFICIENT_STOCK:%:%', v_product_id, coalesce(v_size, ''); end if;
   end loop;
 
+  -- Promo: locked row, checked and counted inside this transaction.
+  v_code := nullif(upper(btrim(p_promo_code)), '');
+  if v_code is not null then
+    select * into v_promo from public.promo_codes where code = v_code for update;
+    if not found or not v_promo.active then raise exception 'PROMO_NOT_FOUND'; end if;
+    if v_promo.max_uses is not null and v_promo.uses >= v_promo.max_uses then
+      raise exception 'PROMO_USED_UP';
+    end if;
+    -- Items subtotal from the server-priced items create-order passes in.
+    select coalesce(sum((value->>'price')::bigint * (value->>'cart_quantity')::integer), 0)
+      into v_subtotal from jsonb_array_elements(p_items);
+    if v_promo.min_order is not null and v_subtotal < v_promo.min_order then
+      raise exception 'PROMO_MIN_ORDER:%', v_promo.min_order;
+    end if;
+    v_discount := public.promo_discount(v_promo.kind, v_promo.value, v_subtotal);
+    update public.promo_codes set uses = uses + 1 where code = v_code;
+  end if;
+
   insert into public.orders (order_number, customer_name, contact, shipping_zone, city, np_branch, country,
                              city_ref, warehouse_ref, recipient_phone,
-                             items, total_price, delivery_cost, customer_email, status)
+                             items, total_price, delivery_cost, customer_email, status,
+                             promo_code, discount)
   values (p_order_number, p_customer_name, p_contact, p_shipping_zone, p_city, p_np_branch,
           case when p_shipping_zone = 'Ukraine' then null else nullif(btrim(p_country), '') end,
           case when p_shipping_zone = 'Ukraine' then p_city_ref end,
           case when p_shipping_zone = 'Ukraine' then p_warehouse_ref end,
           nullif(btrim(p_recipient_phone), ''),
-          p_items, p_total_price, p_delivery_cost, p_customer_email, 'waiting_for_payment')
+          p_items, greatest(p_total_price - v_discount, 0), p_delivery_cost, p_customer_email,
+          'waiting_for_payment', v_code, v_discount)
   returning * into v_order;
 
   return v_order;
 end;
 $function$;
+
 
 -- Puts an order's items back into stock (used when an order is cancelled).
 create or replace function public.restock_order_items(p_items jsonb)
@@ -361,7 +412,8 @@ revoke execute on function public.restock_order_items(jsonb) from public, anon, 
 revoke execute on function public.handle_order_cancelled() from public, anon, authenticated;
 revoke execute on function public.sync_products_quantity() from public, anon, authenticated;
 revoke execute on function public.is_admin() from public, anon;
-grant execute on function public.create_order(text, text, text, text, text, text, jsonb, bigint, integer, text, text, text, text, text) to service_role;
+grant execute on function public.create_order(text, text, text, text, text, text, jsonb, bigint, integer, text, text, text, text, text, text) to service_role;
+grant execute on function public.promo_discount(text, integer, bigint) to service_role;
 grant execute on function public.restock_order_items(jsonb) to service_role;
 grant execute on function public.handle_order_cancelled() to service_role;
 grant execute on function public.sync_products_quantity() to service_role;
@@ -425,6 +477,7 @@ alter table public.bot_state enable row level security;
 alter table public.drop_subscriptions enable row level security;
 alter table public.lookup_attempts enable row level security;
 alter table public.object_requests enable row level security;
+alter table public.promo_codes enable row level security;
 alter table public.orders enable row level security;
 alter table public.products enable row level security;
 alter table public.reviews enable row level security;
@@ -447,6 +500,7 @@ create policy "Admins can delete orders" on public.orders for delete to authenti
 create policy "Admins can select object_requests" on public.object_requests for select to authenticated using (is_admin());
 create policy "Admins can update object_requests" on public.object_requests for update to authenticated using (is_admin()) with check (is_admin());
 create policy "Admins can delete object_requests" on public.object_requests for delete to authenticated using (is_admin());
+create policy "Admins manage promo_codes" on public.promo_codes for all to authenticated using (is_admin()) with check (is_admin());
 
 -- Classified products (DECLASSIFIED drop before T-0) stay hidden from the public;
 -- the site reads their teaser columns from the classified_drops view.
