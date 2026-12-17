@@ -2,7 +2,7 @@
 -- METALLURG — snapshot of the live database schema (public schema + the bits
 -- of storage/cron it relies on). Supabase project: metallurgStore.
 --
--- Snapshot taken 2026-12-13, after migration 20261213180000_promo_codes.
+-- Snapshot taken 2026-12-17, after migration 20261217170000_auto_archive_sold_out.
 --
 -- What this file is for:
 --   * One place to read the whole schema instead of piecing it together from
@@ -388,7 +388,9 @@ begin
 end;
 $function$;
 
--- Trigger: for products with size_stock, quantity = sum of the sizes.
+-- Trigger: for products with size_stock, quantity = sum of the sizes; keeps
+-- stock_status in step: in_stock at 0 units → out_of_stock (archived);
+-- out_of_stock going from 0 to >0 units → in_stock. pre_order untouched.
 create or replace function public.sync_products_quantity()
  returns trigger
  language plpgsql
@@ -401,13 +403,25 @@ begin
       from jsonb_each_text(new.size_stock) as e(k, v)
     );
   end if;
+
+  if new.stock_status = 'in_stock' and coalesce(new.quantity, 0) <= 0 then
+    new.stock_status := 'out_of_stock';
+  elsif tg_op = 'UPDATE'
+    and new.stock_status = 'out_of_stock'
+    and old.stock_status = 'out_of_stock'
+    and coalesce(old.quantity, 0) <= 0
+    and coalesce(new.quantity, 0) > 0 then
+    new.stock_status := 'in_stock';
+  end if;
+
   return new;
 end;
 $function$;
 
 
 -- ─── Function grants ─────────────────────────────────────────────────────────
-revoke execute on function public.create_order(text, text, text, text, text, text, jsonb, bigint, integer, text, text, text, text, text) from public, anon, authenticated;
+revoke execute on function public.create_order(text, text, text, text, text, text, jsonb, bigint, integer, text, text, text, text, text, text) from public, anon, authenticated;
+revoke execute on function public.promo_discount(text, integer, bigint) from public, anon, authenticated;
 revoke execute on function public.restock_order_items(jsonb) from public, anon, authenticated;
 revoke execute on function public.handle_order_cancelled() from public, anon, authenticated;
 revoke execute on function public.sync_products_quantity() from public, anon, authenticated;
