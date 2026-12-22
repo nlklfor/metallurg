@@ -16,6 +16,7 @@ const loadRequest = () => import("@/pages/RequestObject");
 const loadAbout = () => import("@/pages/About.tsx");
 const loadProtocol = () => import("@/pages/Protocol.tsx");
 const loadNotFound = () => import("@/pages/NotFound.tsx");
+const loadOffer = () => import("@/pages/OfferCheckout.tsx");
 
 const WelcomeGate = lazy(() => import("@/pages/WelcomeGate.tsx"));
 const Shop = lazy(loadShop);
@@ -27,6 +28,7 @@ const RequestObject = lazy(loadRequest);
 const About = lazy(loadAbout);
 const Protocol = lazy(loadProtocol);
 const NotFound = lazy(loadNotFound);
+const OfferCheckout = lazy(loadOffer);
 
 /** Once the first page is up, fetch the other page chunks in the background so
  *  navigating doesn't wait for the network. (The gate is left out.) */
@@ -150,6 +152,14 @@ export default function AnimatedRoutes() {
           element={
             <Page>
               <ProductDetails />
+            </Page>
+          }
+        />
+        <Route
+          path="/offer/:token"
+          element={
+            <Page>
+              <OfferCheckout />
             </Page>
           }
         />

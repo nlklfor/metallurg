@@ -64,6 +64,7 @@ interface OwnerAlert {
   deliveryCost: number;
   promoCode: string | null;
   discount: number;
+  offer: boolean;
   totalPrice: number;
 }
 
@@ -88,6 +89,7 @@ async function sendOwnerAlert(a: OwnerAlert): Promise<void> {
     `ITEMS:`,
     ...a.items.map((i) => `  ${i.name} x${i.cart_quantity} (size: ${i.selectedSize ?? "—"})`),
     ``,
+    ...(a.offer ? [`OFFER: accepted price`] : []),
     ...(a.discount ? [`PROMO: ${a.promoCode} (-${a.discount} UAH)`] : []),
     ...(a.deliveryCost ? [`DELIVERY: ${a.deliveryCost} UAH`] : []),
     `TOTAL: ${a.totalPrice} UAH`,
@@ -138,11 +140,14 @@ interface CreateOrderRequest {
   recipient_phone?: string;
   country?: string;
   promo_code?: string;
+  // Accepted MAKE_OFFER: checkout of that one item at the offered price.
+  offer_token?: string;
   items: IncomingItem[];
 }
 
 // Promo errors raised by create_order(); the discount itself is computed there.
 const PROMO_CODE_RE = /^[A-Z0-9_-]{3,32}$/;
+const OFFER_TOKEN_RE = /^[0-9a-f]{48}$/;
 
 async function callNovaPoshta(
   modelName: string,
@@ -255,6 +260,13 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const offerToken = body.offer_token?.trim().toLowerCase() || null;
+    if (offerToken && (!OFFER_TOKEN_RE.test(offerToken) || promoCode || body.items.length !== 1)) {
+      return new Response(JSON.stringify({ error: "OFFER_MISMATCH" }), {
+        status: 409,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     // Free-text field; cap it so it can't bloat the order row or the alert.
     const country = body.country?.trim().slice(0, 64) || null;
     const customerEmail = body.customer_email?.trim() || null;
@@ -280,9 +292,34 @@ Deno.serve(async (req: Request) => {
     }
     const productMap = new Map(products.map((p) => [p.id, p]));
 
+    // Accepted offer: its price replaces the list price. create_order() checks
+    // the token, item, size and price again inside the order transaction.
+    let offerAmount: number | null = null;
+    if (offerToken) {
+      const { data: offer } = await supabase
+        .from("offers")
+        .select("product_id, amount, status, expires_at")
+        .eq("token", offerToken)
+        .maybeSingle();
+      if (!offer || offer.status !== "accepted" || Date.parse(offer.expires_at) <= Date.now()) {
+        return new Response(JSON.stringify({ error: "OFFER_NOT_ACTIVE" }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (offer.product_id !== body.items[0].product_id) {
+        return new Response(JSON.stringify({ error: "OFFER_MISMATCH" }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      offerAmount = offer.amount;
+    }
+
     for (const item of body.items) {
       const product = productMap.get(item.product_id);
-      if (!product || product.stock_status === "out_of_stock") {
+      // An accepted offer's unit is already held, so its last unit may show as archived.
+      if (!product || (product.stock_status === "out_of_stock" && offerAmount === null)) {
         return new Response(
           JSON.stringify({ error: "OUT_OF_STOCK", product_id: item.product_id }),
           { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -303,7 +340,7 @@ Deno.serve(async (req: Request) => {
         product_id: item.product_id,
         name: product.name,
         selectedSize: item.selectedSize,
-        price: product.price,
+        price: offerAmount ?? product.price,
         cart_quantity: item.cart_quantity,
       };
     });
@@ -356,6 +393,7 @@ Deno.serve(async (req: Request) => {
           body.shipping_zone === "Ukraine" ? (body.warehouse_ref?.slice(0, 64) ?? null) : null,
         p_recipient_phone: recipientPhone,
         p_promo_code: promoCode,
+        p_offer_token: offerToken,
       });
       if (error) {
         lastError = error;
@@ -379,6 +417,12 @@ Deno.serve(async (req: Request) => {
           }),
           { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
+      }
+      if (msg.startsWith("OFFER_")) {
+        return new Response(JSON.stringify({ error: msg.split(":")[0] }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
       if (msg.startsWith("PROMO_")) {
         const [code, minOrder] = msg.split(":");
@@ -416,6 +460,7 @@ Deno.serve(async (req: Request) => {
       deliveryCost,
       promoCode: order.promo_code ?? null,
       discount: order.discount ?? 0,
+      offer: offerAmount !== null,
       totalPrice: order.total_price,
     });
 

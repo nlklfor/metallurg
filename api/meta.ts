@@ -1,5 +1,6 @@
 import {
   DEFAULT_OG_IMAGE,
+  OFFER_META,
   ROUTE_META,
   absoluteUrl,
   breadcrumbJsonLd,
@@ -42,6 +43,18 @@ async function resolve(path: string): Promise<Resolved> {
       type: "website",
       jsonLd: [],
       bodyText: fixed.description,
+    };
+  }
+
+  // Private offer checkout links: a plain noindex page, no lookup.
+  if (/^\/offer\/[0-9a-f]{48}$/.test(path)) {
+    return {
+      status: 200,
+      meta: OFFER_META,
+      image: absoluteUrl(DEFAULT_OG_IMAGE),
+      type: "website",
+      jsonLd: [],
+      bodyText: OFFER_META.description,
     };
   }
 

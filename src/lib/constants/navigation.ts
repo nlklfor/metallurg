@@ -18,6 +18,9 @@ export const MAIN_PAGE_LINKS = [
 export const TELEGRAM_BOT = "metallurgTm_bot";
 export const telegramOrderLink = (orderNumber: string) =>
   `https://t.me/${TELEGRAM_BOT}?start=${encodeURIComponent(orderNumber)}`;
+// MAKE_OFFER: the bot sends the answer to that chat (link_code = 32 hex).
+export const telegramOfferLink = (linkCode: string) =>
+  `https://t.me/${TELEGRAM_BOT}?start=offer_${linkCode}`;
 
 // Node coordinates used across the brand surfaces (landing, footer, gate).
 export const NODES = {
