@@ -81,6 +81,13 @@ export const ROUTE_META: Record<string, PageMeta> = {
   },
 };
 
+/** /offer/<token>: a private checkout link from an accepted MAKE_OFFER. */
+export const OFFER_META: PageMeta = {
+  title: "Your offer — METALLURG™",
+  description: "Checkout for an accepted offer on a METALLURG™ object.",
+  index: false,
+};
+
 /** Routes listed in sitemap.xml (indexable static pages). */
 export const SITEMAP_ROUTES = Object.entries(ROUTE_META)
   .filter(([, m]) => m.index)

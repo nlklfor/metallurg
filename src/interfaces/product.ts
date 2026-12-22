@@ -24,6 +24,10 @@ export interface ProductType {
   category?: "apparel" | "footwear" | "accessories" | null;
   /** DECLASSIFIED drop: until this time the object is classified (utils/drop.ts). */
   drop_at?: string | null;
+  /** MAKE_OFFER switched on for this item (admin). */
+  offers_open?: boolean;
+  /** MAKE_OFFER range: offers from price − this to price − 50 (UAH, step 50). */
+  offer_max_discount?: number;
 }
 
 export interface ProductImageSliderProps {

@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { useCheckout } from "@/hooks/useCheckout";
+import { useCheckout, type OfferCheckout } from "@/hooks/useCheckout";
 import { SHIPPING_ZONES } from "@/lib/constants/index";
 import { formatUAH } from "@/utils/price";
 import { formatPromoValue } from "@/utils/promo";
@@ -52,8 +52,12 @@ function Field({
 // Mobile: full-screen sheet, collapsible summary on top, totals + CONFIRM pinned.
 // States: form · submitting (fields lock, log types) · error (input kept,
 // retry in place) · success (order id, Telegram updates, receipt).
-export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
-  const c = useCheckout();
+export default function CheckoutModal({
+  isOpen,
+  onClose,
+  offer,
+}: CheckoutModalProps & { offer?: OfferCheckout }) {
+  const c = useCheckout(offer);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const close = () => c.handleClose(onClose);
@@ -117,7 +121,11 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           </div>
           <span className="text-[10px] text-dim">
             {formatUAH(item.price)} × {item.cart_quantity} //{" "}
-            {item.stock_status === "pre_order" ? "PRE_ORDER" : "IN_STOCK"}
+            {offer
+              ? "ACCEPTED_OFFER"
+              : item.stock_status === "pre_order"
+                ? "PRE_ORDER"
+                : "IN_STOCK"}
           </span>
         </div>
       ))}
@@ -417,7 +425,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       </AnimatePresence>
 
       {/* Phones: here in the form, so the pinned footer stays short. */}
-      <div className="lg:hidden">{promoField}</div>
+      {!offer && <div className="lg:hidden">{promoField}</div>}
 
       <p className="text-[11px] leading-relaxed text-dim">
         Pre-order units ship in 10–14 days, in-stock units on confirmation. Payment details follow
@@ -507,6 +515,21 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               <span className="tabular-nums">−{formatUAH(c.confirmedOrder.discount)}</span>
             </div>
           )}
+          <div className="flex justify-between gap-3 text-dim">
+            {c.confirmedOrder.shipping_zone === "Ukraine" ? (
+              <>
+                <span>DELIVERY (NOVA POSHTA)</span>
+                <span className="tabular-nums">
+                  {formatUAH(c.confirmedOrder.delivery_cost ?? 0)}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>DELIVERY (INTERNATIONAL)</span>
+                <span>TBC</span>
+              </>
+            )}
+          </div>
           <div className="flex justify-between border-t border-rule pt-1.5 font-bold">
             <span>TOTAL</span>
             <span className="tabular-nums">{formatUAH(c.confirmedOrder.total_price)}</span>
@@ -552,7 +575,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
           onClick={close}
           className="h-11 text-[10px] tracking-[0.15em] text-dim underline underline-offset-4 hover:text-ink"
         >
-          CLOSE_AND_CLEAR_LOADOUT
+          {offer ? "CLOSE" : "CLOSE_AND_CLEAR_LOADOUT"}
         </button>
       </div>
     </div>
@@ -645,8 +668,12 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   <p className={label}>// ORDER_SUMMARY</p>
                   {lines}
                   <div className="h-px bg-rule" />
-                  {promoField}
-                  <div className="h-px bg-rule" />
+                  {!offer && (
+                    <>
+                      {promoField}
+                      <div className="h-px bg-rule" />
+                    </>
+                  )}
                   {totals}
                   <div className="mt-2">{confirm}</div>
                   <p className="text-[10px] leading-relaxed tracking-[0.12em] text-dim">

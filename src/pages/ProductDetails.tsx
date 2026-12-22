@@ -7,6 +7,8 @@ import ProductDetailsSkeleton from "@/components/product/ProductDetailsSkeleton"
 import ProductImageSlider from "@/components/product/ProductImageSlider";
 import RelatedProductsSlider from "@/components/product/RelatedProductsSlider";
 import SizeGuideModal from "@/components/product/SizeGuideModal";
+import OfferModal from "@/components/product/OfferModal";
+import { offerSteps } from "@/utils/offer";
 import { useProductDetails } from "@/hooks/useProductDetails";
 import { useActionToast } from "@/hooks/useActionToast";
 import { getProducts } from "@/api/products";
@@ -138,6 +140,7 @@ function ProductDetailsContent({ slug }: { slug: string }) {
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
 
   const related = useRelated(product);
@@ -201,6 +204,12 @@ function ProductDetailsContent({ slug }: { slug: string }) {
   const status = STATUS[product.stock_status];
   const maxQty = selectedSize ? getMaxQuantity(product, selectedSize) : 0;
   const ready = !!selectedSize && maxQty > 0 && !isArchived;
+  // MAKE_OFFER: switched on per item in admin; in-stock items only (an
+  // accepted offer holds one unit).
+  const offersOpen =
+    !!product.offers_open &&
+    product.stock_status === "in_stock" &&
+    offerSteps(product.price, product.offer_max_discount).length > 0;
   const inLoadout =
     !!selectedSize && items.some((i) => i.id === product.id && i.selectedSize === selectedSize);
   const loadoutCount = items.reduce((n, i) => n + (i.cart_quantity ?? 1), 0);
@@ -484,6 +493,18 @@ function ProductDetailsContent({ slug }: { slug: string }) {
           {/* Desktop CTA */}
           <div className="hidden lg:block">{cta(false)}</div>
 
+          {offersOpen && (
+            <button
+              type="button"
+              onClick={() => setOfferOpen(true)}
+              disabled={!ready}
+              className="mb-6 flex h-12 w-full items-center justify-between border border-paper px-[22px] text-[12px] font-bold tracking-[0.15em] transition-colors hover:bg-[#111827] disabled:cursor-not-allowed disabled:border-[#374151] disabled:text-[#4B5563] disabled:hover:bg-transparent lg:mb-0 lg:mt-3"
+            >
+              <span>MAKE_OFFER</span>
+              <span className="font-normal">{ready ? "NAME_YOUR_PRICE →" : "SELECT_SIZE"}</span>
+            </button>
+          )}
+
           {/* Description (collapsed) + specs — after the buying controls */}
           <section className="flex flex-col gap-3 py-6 lg:gap-2.5 lg:border-t lg:border-rule-dark lg:pt-6">
             {product.description && (
@@ -569,6 +590,15 @@ function ProductDetailsContent({ slug }: { slug: string }) {
         )}
         {cta(true)}
       </div>
+
+      {offersOpen && selectedSize && (
+        <OfferModal
+          isOpen={offerOpen}
+          onClose={() => setOfferOpen(false)}
+          product={product}
+          size={selectedSize}
+        />
+      )}
 
       <SizeGuideModal
         isOpen={sizeGuideOpen}

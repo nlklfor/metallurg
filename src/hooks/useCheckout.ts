@@ -8,7 +8,15 @@ import { CREATE_ORDER_URL } from "@/lib/constants/order";
 import { fetchDeliveryCostPreview } from "@/api/novaPoshta";
 import { checkPromo, PromoCheckError } from "@/api/promo";
 import { computeDiscount, meetsMinOrder, type Promo } from "@/utils/promo";
-import type { NPCity, NPWarehouse, OrderStep, ShippingZone } from "@/interfaces";
+import type { CartItem, NPCity, NPWarehouse, OrderStep, ShippingZone } from "@/interfaces";
+
+/** Checkout of an accepted MAKE_OFFER: that one item at the offered price, no promo codes. */
+export interface OfferCheckout {
+  token: string;
+  item: CartItem;
+  name: string;
+  email: string;
+}
 
 export interface ConfirmedOrder {
   order_number: string;
@@ -43,6 +51,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   PROMO_NOT_FOUND: "That promo code is no longer active. Remove it and try again.",
   PROMO_USED_UP: "That promo code has just been used up. Remove it and try again.",
   PROMO_MIN_ORDER: "Your order is below the promo code's minimum. Remove it and try again.",
+  OFFER_NOT_ACTIVE: "This offer link has expired or was already used.",
+  OFFER_NOT_FOUND: "This offer link has expired or was already used.",
+  OFFER_EXPIRED: "The 48 h hold on this offer has ended.",
+  OFFER_MISMATCH: "This offer doesn't match the item. Open the link from your email again.",
+  OFFER_NO_PROMO: "Promo codes can't be used with an accepted offer.",
 };
 
 const PROMO_MESSAGES: Record<string, string> = {
@@ -53,9 +66,11 @@ const PROMO_MESSAGES: Record<string, string> = {
   INTERNAL: "COULDN'T_CHECK_CODE — try again",
 };
 
-export function useCheckout() {
-  const items = useCartStore((state) => state.items);
+export function useCheckout(offer?: OfferCheckout) {
+  const cartItems = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clearCart);
+  const offerItem = offer?.item;
+  const items = useMemo(() => (offerItem ? [offerItem] : cartItems), [offerItem, cartItems]);
 
   // Recompute whenever the loadout changes (quantity edits in the cart while
   // this hook stays mounted). totalPrice() is a stable function reference, so
@@ -68,9 +83,9 @@ export function useCheckout() {
   // cost) — the receipt is built from this, never from client-side numbers.
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(offer?.name ?? "");
   const [contact, setContact] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(offer?.email ?? "");
   // Recipient phone for the Nova Poshta waybill (Ukraine only).
   const [phone, setPhone] = useState("");
   const [zone, setZone] = useState<ShippingZone>("Ukraine");
@@ -168,9 +183,9 @@ export function useCheckout() {
 
   const reset = () => {
     setStep("form");
-    setName("");
+    setName(offer?.name ?? "");
     setContact("");
-    setEmail("");
+    setEmail(offer?.email ?? "");
     setPhone("");
     setZone("Ukraine");
     setSelectedCity(null);
@@ -184,7 +199,8 @@ export function useCheckout() {
   };
 
   const handleClose = (onClose: () => void) => {
-    if (step === "success") clearCart();
+    // An offer checkout never touched the loadout.
+    if (step === "success" && !offer) clearCart();
     reset();
     onClose();
   };
@@ -211,7 +227,8 @@ export function useCheckout() {
         : { country: country.trim(), city: intlCity.trim() }),
       items: serializedItems,
       // A code below its minimum is shown as not applied and not sent.
-      ...(promo && !promoBelowMin && { promo_code: promo.code }),
+      ...(!offer && promo && !promoBelowMin && { promo_code: promo.code }),
+      ...(offer && { offer_token: offer.token }),
     };
 
     try {
