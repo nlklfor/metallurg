@@ -1,3 +1,4 @@
+import { syncCart } from "@/hooks/useCartSync";
 import { useState, useMemo, useEffect } from "react";
 import { rememberOrder } from "@/utils/trackUtils";
 import { useCartStore } from "@/stores/useCartStore";
@@ -244,6 +245,13 @@ export function useCheckout(offer?: OfferCheckout) {
         // The code changed since it was checked (paused, used up): drop it so
         // the next attempt goes through without it.
         if (typeof json.error === "string" && json.error.startsWith("PROMO_")) setPromo(null);
+        // Something in the loadout changed: refresh it from the archive.
+        if (
+          ["OUT_OF_STOCK", "INSUFFICIENT_STOCK", "NOT_RELEASED", "PRODUCT_NOT_FOUND"].includes(
+            json.error
+          )
+        )
+          void syncCart(true);
         setErrorMsg(ERROR_MESSAGES[json.error] ?? "Something went wrong. Please try again.");
         setStep("error");
         return;

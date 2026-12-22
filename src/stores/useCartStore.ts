@@ -1,6 +1,7 @@
 import type { CartState } from "@/interfaces";
 import { computeTotal } from "@/utils/computeTotal";
 import { getMaxQuantity } from "@/utils/stock";
+import { reconcileCart } from "@/utils/cartSync";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -57,10 +58,26 @@ export const useCartStore = create<CartState>()(
 
       clearCart: () => set({ items: [] }),
 
+      removed: [],
+
+      applySync: (fresh, checkedIds) =>
+        set((state) => {
+          const r = reconcileCart(state.items, fresh, Date.now(), checkedIds);
+          if (!r.changed) return {};
+          return {
+            items: r.items,
+            removed: r.removed.length ? [...state.removed, ...r.removed] : state.removed,
+          };
+        }),
+
+      dismissRemoved: () => set({ removed: [] }),
+
       totalPrice: () => computeTotal(get().items),
     }),
     {
       name: "metallurg-cart-storage",
+      // Only the lines are saved; `removed` is a one-time notice.
+      partialize: (state) => ({ items: state.items }),
     }
   )
 );
