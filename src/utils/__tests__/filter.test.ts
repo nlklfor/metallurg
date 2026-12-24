@@ -108,6 +108,29 @@ describe("filterProducts", () => {
   });
 });
 
+describe("condition filter", () => {
+  const used = product({ slug: "aj3-used", condition: "USED", condition_grade: 8 });
+  const vnds = product({ slug: "aj11-vnds", condition: "VNDS", condition_grade: 9 });
+  const ds = product({ slug: "dunk-ds", condition: "DS" });
+  const unset = product({ slug: "no-condition" });
+  const list = [used, vnds, ds, unset];
+
+  it("PRE_OWNED keeps VNDS and USED", () => {
+    const res = filterProducts(list, { ...DEFAULT_FILTERS, condition: "pre_owned" });
+    expect(slugs(res).sort()).toEqual(["aj11-vnds", "aj3-used"]);
+  });
+
+  it("DEADSTOCK keeps DS and objects without a condition", () => {
+    const res = filterProducts(list, { ...DEFAULT_FILTERS, condition: "ds" });
+    expect(slugs(res).sort()).toEqual(["dunk-ds", "no-condition"]);
+  });
+
+  it("is counted in the facets and as an active filter", () => {
+    expect(getCatalogFacets(list).conditionCounts).toEqual({ ds: 2, pre_owned: 2 });
+    expect(activeFilterCount({ ...DEFAULT_FILTERS, condition: "pre_owned" })).toBe(1);
+  });
+});
+
 describe("getCatalogFacets", () => {
   it("counts live objects per category, collects sizes and rounds price bounds", () => {
     const f = getCatalogFacets(all);

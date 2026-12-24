@@ -19,6 +19,10 @@ export interface ProductType {
   condition?: string | null;
   /** 1–10, for VNDS / USED. */
   condition_grade?: number | null;
+  /** PRE_OWNED: the seller's as-is photos, behind the REAL_PHOTOS switch. */
+  real_images?: string[] | null;
+  /** PRE_OWNED: [{text, photo?}] condition lines (utils/condition.ts parseWearNotes). */
+  wear_notes?: unknown;
   box?: string;
   sku?: string;
   category?: "apparel" | "footwear" | "accessories" | null;
@@ -34,4 +38,6 @@ export interface ProductImageSliderProps {
   images: string[];
   productName: string;
   isOutOfStock?: boolean;
+  /** Jump to this photo; bump `key` to jump again (WEAR_NOTES → REAL_PHOTOS). */
+  focus?: { index: number; key: number };
 }

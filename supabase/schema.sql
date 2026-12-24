@@ -97,9 +97,12 @@ create table public.products (
   offers_open boolean default false not null, -- MAKE_OFFER button on the site
   offer_max_discount integer default 500 not null  -- MAKE_OFFER range: price − this … price − 50, step 50
     check (offer_max_discount between 50 and 1000000 and offer_max_discount % 50 = 0),
+  real_images text[] default '{}' not null,       -- PRE_OWNED: as-is photos behind REAL_PHOTOS
+  wear_notes jsonb default '[]'::jsonb not null,  -- PRE_OWNED: [{text, photo?}] condition lines
   constraint products_pkey primary key (id),
   constraint products_condition_check check (condition is null or condition in ('DS', 'VNDS', 'USED')),
-  constraint products_condition_grade_check check (condition_grade is null or condition_grade between 1 and 10)
+  constraint products_condition_grade_check check (condition_grade is null or condition_grade between 1 and 10),
+  constraint products_wear_notes_array check (jsonb_typeof(wear_notes) = 'array')
 );
 
 -- Promo codes: percent or fixed UAH off the ITEMS (never delivery), optional

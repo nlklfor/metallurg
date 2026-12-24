@@ -1,5 +1,6 @@
 import type { FilterOptions, ProductType } from "@/interfaces";
 import { isClassified } from "@/utils/drop";
+import { isPreOwned } from "@/utils/condition";
 
 type Category = NonNullable<ProductType["category"]>;
 
@@ -50,6 +51,8 @@ export function compareSizes(a: string, b: string): number {
 export interface CatalogFacets {
   /** Live (non-archived) objects per category. */
   categoryCounts: Record<Category, number>;
+  /** Live objects by condition: DEADSTOCK (DS / not set) and PRE_OWNED (VNDS / USED). */
+  conditionCounts: { ds: number; pre_owned: number };
   /** Every size that still has stock somewhere, sorted. */
   sizes: string[];
   /** Price bounds of the whole catalog, rounded out to whole thousands. */
@@ -58,6 +61,7 @@ export interface CatalogFacets {
 
 export function getCatalogFacets(products: ProductType[]): CatalogFacets {
   const categoryCounts: Record<Category, number> = { footwear: 0, apparel: 0, accessories: 0 };
+  const conditionCounts = { ds: 0, pre_owned: 0 };
   const sizes = new Set<string>();
   let min = Number.POSITIVE_INFINITY;
   let max = 0;
@@ -68,6 +72,7 @@ export function getCatalogFacets(products: ProductType[]): CatalogFacets {
     if (p.price > max) max = p.price;
     if (isArchived(p)) continue;
     if (p.category) categoryCounts[p.category] += 1;
+    conditionCounts[isPreOwned(p.condition) ? "pre_owned" : "ds"] += 1;
     for (const s of availableSizes(p)) sizes.add(s);
   }
 
@@ -76,6 +81,7 @@ export function getCatalogFacets(products: ProductType[]): CatalogFacets {
 
   return {
     categoryCounts,
+    conditionCounts,
     sizes: [...sizes].sort(compareSizes),
     priceBounds: [lo, Math.max(hi, lo + 1000)],
   };
@@ -95,6 +101,8 @@ export function filterProducts(
     if (product.price < filters.priceRange[0] || product.price > filters.priceRange[1])
       return false;
     if (filters.category && product.category !== filters.category) return false;
+    if (filters.condition && isPreOwned(product.condition) !== (filters.condition === "pre_owned"))
+      return false;
 
     if (isArchived(product)) {
       // Archived objects ignore availability/size filters: they are shown for
@@ -144,6 +152,7 @@ export function sortProducts(
 export function activeFilterCount(filters: FilterOptions): number {
   let n = 0;
   if (filters.category) n++;
+  if (filters.condition) n++;
   n += filters.sizes.length;
   n += filters.stockStatus.length;
   if (filters.priceRange[0] > 0 || Number.isFinite(filters.priceRange[1])) n++;
