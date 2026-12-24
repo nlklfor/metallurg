@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useCartStore } from "@/stores/useCartStore";
 import { formatUAH } from "@/utils/price";
 import CartItemCard from "@/components/cart/CartItemCard";
+import RemovedNotice from "@/components/cart/RemovedNotice";
+import { syncCart } from "@/hooks/useCartSync";
 import CheckoutModal from "@/components/checkout/CheckoutModal";
 import TrackOrderModal from "@/components/tracking/TrackModal";
 import Navbar from "@/components/layout/Navbar";
@@ -57,6 +59,10 @@ export default function Cart() {
     if (params.has("checkout")) setParams({}, { replace: true });
   }, [params, setParams]);
 
+  useEffect(() => {
+    void syncCart();
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-paper font-mono text-ink">
       <Seo />
@@ -90,6 +96,8 @@ export default function Cart() {
           </span>
         )}
       </header>
+
+      <RemovedNotice className="mx-4 mb-6 sm:mx-8 md:mx-12" />
 
       {items.length === 0 ? (
         <div className="grid grid-cols-1 gap-8 px-4 pb-16 sm:px-8 md:px-12 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-12">

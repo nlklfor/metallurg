@@ -1,3 +1,4 @@
+import { useCartSync } from "@/hooks/useCartSync";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence } from "motion/react";
@@ -67,6 +68,7 @@ function Page({ children }: { children: ReactNode }) {
 export default function AnimatedRoutes() {
   const location = useLocation();
   usePrefetchPages();
+  useCartSync();
 
   // Toasts belong to the page that raised them.
   useEffect(() => {

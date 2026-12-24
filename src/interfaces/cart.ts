@@ -1,3 +1,4 @@
+import type { RemovedLine } from "@/utils/cartSync";
 import type { ProductType } from "./product";
 
 export interface CartItem extends ProductType {
@@ -14,4 +15,9 @@ export interface CartState {
   increaseQuantity: (productId: string, size: number | string) => void;
   decreaseQuantity: (productId: string, size: number | string) => void;
   totalPrice: () => number;
+  /** Lines taken out by the last sync (not saved; shown once in the loadout). */
+  removed: RemovedLine[];
+  /** Bring the loadout in line with fresh product rows (see reconcileCart). */
+  applySync: (fresh: ProductType[], checkedIds: ReadonlySet<string>) => void;
+  dismissRemoved: () => void;
 }

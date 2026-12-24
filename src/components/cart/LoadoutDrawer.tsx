@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import RemovedNotice from "@/components/cart/RemovedNotice";
+import { syncCart } from "@/hooks/useCartSync";
 import { AnimatePresence, motion } from "motion/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import CartItemCard from "@/components/cart/CartItemCard";
@@ -28,6 +30,7 @@ export default function LoadoutDrawer() {
 
   useEffect(() => {
     if (!open) return;
+    void syncCart();
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
@@ -71,6 +74,8 @@ export default function LoadoutDrawer() {
                 [ CLOSE ]
               </button>
             </div>
+
+            <RemovedNotice className="mx-6 mt-4" />
 
             {items.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3.5 px-8 text-center">
