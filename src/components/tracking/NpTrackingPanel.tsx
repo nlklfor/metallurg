@@ -198,7 +198,20 @@ export default function NpTrackingPanel({
     );
   }
 
-  if (data) return <Panel data={data} recipient={maskName(customerName)} />;
+  if (data && !data.no_data_yet) return <Panel data={data} recipient={maskName(customerName)} />;
+
+  if (data?.no_data_yet) {
+    return (
+      <div className="flex flex-col gap-1.5 border border-zinc-800 p-4 text-[12px]">
+        <span className="eyebrow text-[10px]">// NP_NO_DATA_YET</span>
+        <span className="text-zinc-500">
+          The waybill is created, but Nova Poshta hasn&apos;t scanned the parcel yet. It shows up
+          here once they do, usually within a day.
+        </span>
+        <span className="text-[11px]">TTN {maskTtn(ttn)}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-1.5 border border-zinc-800 p-4 text-[12px]">

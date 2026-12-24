@@ -9,6 +9,8 @@ export interface NpTrackingData {
   scheduled_date: string | null;
   actual_date: string | null;
   is_delivered: boolean;
+  /** Nova Poshta hasn't scanned the parcel yet (status 3 / 102). */
+  no_data_yet?: boolean;
   lat: number | null;
   lng: number | null;
 }

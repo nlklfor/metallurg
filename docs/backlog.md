@@ -55,7 +55,7 @@ Vitest is set up (`npm test`, runs in `ci.yml`). Tests cover `computeTotal`, `ge
 
 ### 10. ~~No security headers on deploy~~ ✅ Done
 
-`vercel.json` sends a Content-Security-Policy (self + the Supabase project + OSM tiles; `wasm-unsafe-eval` for the receipt PDF; `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy` on every path. A new external service (analytics, a CDN image host, a payment widget) must be added to the CSP or the browser blocks it — check the console on the Vercel preview.
+`vercel.json` sends a Content-Security-Policy (self + the Supabase project + OSM tiles; `wasm-unsafe-eval` for the receipt PDF; `frame-ancestors https://web.telegram.org`: only Telegram Web may frame the site, for the Mini App), `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` on every path. There is no `X-Frame-Options` (it can't allow one origin; `frame-ancestors` replaces it). A new external service (analytics, a CDN image host, a payment widget) must be added to the CSP or the browser blocks it — check the console on the Vercel preview.
 
 ---
 
