@@ -7,6 +7,7 @@ import { dropTime, formatCountdown, isClassified, redact } from "@/utils/drop";
 import { useNow } from "@/hooks/useNow";
 import CipherField from "@/components/product/CipherField";
 import { DROP_SLUG_PREFIX } from "@/api/products";
+import { conditionTag } from "@/utils/condition";
 
 interface ProductItemProps {
   product: ProductType;
@@ -78,6 +79,8 @@ function OpenCard({ product, variant = "light" }: ProductItemProps) {
   const isPreOrder = product.stock_status === "pre_order";
   const sizes = availableSizes(product).sort(compareSizes);
   const secondImage = product.image_url[1];
+  // PRE_OWNED objects say so on the card: "USED 8/10", "VNDS 9/10".
+  const worn = conditionTag(product.condition, product.condition_grade);
 
   const card = (
     <article
@@ -114,6 +117,16 @@ function OpenCard({ product, variant = "light" }: ProductItemProps) {
           {isPreOrder && (
             <span className="bg-paper/90 px-1.5 py-0.5 text-[10px] tracking-[0.12em] text-[#1D4ED8]">
               PRE_ORDER
+            </span>
+          )}
+          {worn && (
+            <span
+              className={cn(
+                "px-1.5 py-0.5 text-[10px] tracking-[0.12em]",
+                isDark ? "bg-paper text-ink" : "bg-ink text-paper"
+              )}
+            >
+              {worn}
             </span>
           )}
           {product.is_new && !isArchived && (

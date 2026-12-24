@@ -21,6 +21,13 @@ const CATEGORIES: { value: Category; label: string }[] = [
   { value: "accessories", label: "ACCESSORIES" },
 ];
 
+type Condition = NonNullable<FilterOptions["condition"]>;
+
+const CONDITION_OPTIONS: { value: Condition; label: string }[] = [
+  { value: "ds", label: "DEADSTOCK" },
+  { value: "pre_owned", label: "PRE_OWNED" },
+];
+
 const AVAILABILITY: { value: Availability; label: string; dot: string }[] = [
   { value: "in_stock", label: "IN_STOCK", dot: "bg-status-ok" },
   { value: "pre_order", label: "PRE_ORDER", dot: "bg-status-info" },
@@ -198,6 +205,57 @@ function FilterPanel({
           })
         )}
       </div>
+
+      {/* CONDITION (only once the archive holds pre-owned objects) */}
+      {(facets.conditionCounts.pre_owned > 0 || filters.condition) && (
+        <div className="flex flex-col gap-2.5">
+          <Eyebrow>// CONDITION</Eyebrow>
+          {isSheet ? (
+            <div className="grid h-11 grid-cols-2 border border-ink text-[10px] tracking-[0.1em]">
+              {CONDITION_OPTIONS.map((c, i) => {
+                const on = filters.condition === c.value;
+                return (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onFilterChange({ condition: on ? null : c.value })}
+                    className={cn(
+                      "transition-colors duration-150",
+                      i > 0 && "border-l border-ink",
+                      on ? "bg-ink text-paper" : "hover:bg-[#F3F4F6]"
+                    )}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            CONDITION_OPTIONS.map((c) => {
+              const on = filters.condition === c.value;
+              const count = facets.conditionCounts[c.value];
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={count === 0 && !on}
+                  onClick={() => onFilterChange({ condition: on ? null : c.value })}
+                  className={cn(
+                    "flex h-8 items-center gap-2.5 text-left transition-colors duration-150",
+                    count === 0 && !on ? "cursor-not-allowed text-dim-dark" : "hover:text-dim"
+                  )}
+                >
+                  <Check on={on} disabled={count === 0} />
+                  {c.label}
+                  <span className="ml-auto tabular-nums text-dim-dark">{pad2(count)}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {/* SIZE */}
       {facets.sizes.length > 0 && (

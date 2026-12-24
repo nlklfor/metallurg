@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -24,7 +24,13 @@ import ClassifiedObject from "@/components/product/ClassifiedObject";
 import { DROP_SLUG_PREFIX } from "@/api/products";
 import { useNow } from "@/hooks/useNow";
 import { dropTime, isClassified } from "@/utils/drop";
-import { formatCondition } from "@/utils/condition";
+import {
+  CONDITIONS,
+  formatCondition,
+  isConditionCode,
+  isPreOwned,
+  parseWearNotes,
+} from "@/utils/condition";
 
 // Object page (design file: Object-D / Object-M / ObjectStates).
 // Dark "object" theme. Desktop: gallery left, 520px panel right.
@@ -142,6 +148,36 @@ function ProductDetailsContent({ slug }: { slug: string }) {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
+
+  // PRE_OWNED: STUDIO (cut-out, image_url) ↔ REAL_PHOTOS (as-is, real_images).
+  const [gallery, setGallery] = useState<"studio" | "real">("studio");
+  const [focus, setFocus] = useState<{ index: number; key: number }>();
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const realImages = useMemo(
+    () => (product?.real_images ?? []).filter((u): u is string => !!u),
+    [product]
+  );
+  const wearNotes = useMemo(
+    () => parseWearNotes(product?.wear_notes, realImages),
+    [product, realImages]
+  );
+  // Another object (related slider): back to its STUDIO photos.
+  const productId = product?.id;
+  const [galleryFor, setGalleryFor] = useState(productId);
+  if (galleryFor !== productId) {
+    setGalleryFor(productId);
+    setGallery("studio");
+    setFocus(undefined);
+  }
+
+  /** A wear note's photo: switch to REAL_PHOTOS and scroll the gallery there. */
+  const showReal = (photo?: string) => {
+    setGallery("real");
+    const index = photo ? Math.max(0, realImages.indexOf(photo)) : 0;
+    setFocus((prev) => ({ index, key: (prev?.key ?? 0) + 1 }));
+    if (window.matchMedia("(max-width: 1023px)").matches)
+      galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const related = useRelated(product);
 
@@ -318,6 +354,12 @@ function ProductDetailsContent({ slug }: { slug: string }) {
     );
   };
 
+  const preOwned = isPreOwned(product.condition);
+  const grade =
+    product.condition_grade && product.condition_grade >= 1 && product.condition_grade <= 10
+      ? product.condition_grade
+      : null;
+
   // Only filled specs are shown (no "[ — ]" placeholders).
   const specs = (
     [
@@ -356,11 +398,55 @@ function ProductDetailsContent({ slug }: { slug: string }) {
 
       <div className="mx-auto grid w-full max-w-7xl grid-cols-1 px-4 sm:px-8 md:px-12 lg:grid-cols-2 lg:gap-16">
         {/* Gallery stays in view while the panel scrolls (desktop). */}
-        <div className="lg:sticky lg:top-[88px] lg:self-start">
+        <div ref={galleryRef} className="scroll-mt-[72px] lg:sticky lg:top-[88px] lg:self-start">
+          {realImages.length > 0 && (
+            <div
+              role="tablist"
+              aria-label="Photos"
+              className="mb-3 grid h-10 grid-cols-2 border border-rule-dark text-[10px] tracking-[0.15em]"
+            >
+              {(
+                [
+                  ["studio", "STUDIO", (product.image_url ?? []).length],
+                  ["real", "REAL_PHOTOS", realImages.length],
+                ] as const
+              ).map(([value, label, count], i) => {
+                const on = gallery === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => {
+                      setGallery(value);
+                      setFocus(undefined);
+                    }}
+                    className={cn(
+                      "flex items-center justify-center gap-2 transition-colors duration-150",
+                      i > 0 && "border-l border-rule-dark",
+                      on ? "bg-paper text-ink" : "text-[#D1D5DB] hover:bg-[#111827]"
+                    )}
+                  >
+                    {value === "real" && preOwned && !on && (
+                      <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse bg-paper" />
+                    )}
+                    {label}
+                    <span className={on ? "text-dim" : "text-dim-dark"}>
+                      // {String(count).padStart(2, "0")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <ProductImageSlider
-            images={product.image_url ?? []}
-            productName={product.name}
+            images={
+              gallery === "real" && realImages.length > 0 ? realImages : (product.image_url ?? [])
+            }
+            productName={gallery === "real" ? `${product.name} — real photo` : product.name}
             isOutOfStock={isArchived}
+            focus={gallery === "real" ? focus : undefined}
           />
         </div>
 
@@ -404,6 +490,84 @@ function ProductDetailsContent({ slug }: { slug: string }) {
               </div>
             )}
           </section>
+
+          {/* PRE_OWNED condition report: grade + honest wear notes */}
+          {(preOwned || wearNotes.length > 0) && (
+            <section className="flex flex-col gap-3 border-b border-rule-dark py-6 lg:border-0 lg:py-0">
+              <div className="flex items-center justify-between">
+                <span className={sp}>// condition_report</span>
+                {isConditionCode(product.condition) && (
+                  <span className={sp}>{CONDITIONS[product.condition].note.toUpperCase()}</span>
+                )}
+              </div>
+              {isConditionCode(product.condition) && (
+                <div className="flex items-center gap-4">
+                  <span className="text-[20px] font-bold tracking-[0.06em] lg:text-[22px]">
+                    {product.condition}
+                    {grade ? <span className="tabular-nums"> {grade}/10</span> : null}
+                  </span>
+                  {grade ? (
+                    <span className="flex gap-[3px]" aria-hidden="true">
+                      {Array.from({ length: 10 }, (_, i) => (
+                        <span
+                          key={i}
+                          className={cn(
+                            "h-3 w-2",
+                            i < grade ? "bg-paper" : "border border-[#374151]"
+                          )}
+                        />
+                      ))}
+                    </span>
+                  ) : null}
+                </div>
+              )}
+              {wearNotes.length > 0 && (
+                <ul className="border-t border-rule-dark">
+                  {wearNotes.map((note, i) => (
+                    <li key={i} className="border-b border-rule-dark">
+                      {note.photo ? (
+                        <button
+                          type="button"
+                          onClick={() => showReal(note.photo)}
+                          className="group flex min-h-11 w-full items-center gap-3 py-2 text-left text-[12px] hover:text-[#D1D5DB]"
+                        >
+                          <span className="tabular-nums text-dim-dark">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                          <span className="flex-1">{note.text}</span>
+                          <span className="shrink-0 text-[10px] tracking-[0.15em] underline underline-offset-4">
+                            VIEW
+                            <span className="ml-1 inline-block transition-transform duration-200 group-hover:translate-x-1">
+                              →
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex min-h-11 items-center gap-3 py-2 text-[12px]">
+                          <span className="tabular-nums text-dim-dark">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                          <span className="flex-1">{note.text}</span>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {realImages.length > 0 && gallery !== "real" && (
+                <button
+                  type="button"
+                  onClick={() => showReal()}
+                  className="flex h-11 items-center gap-2 self-start text-[11px] tracking-[0.12em]"
+                >
+                  <span className="text-dim-dark">SEE THE ACTUAL PAIR</span>
+                  <span className="underline underline-offset-4">
+                    → REAL_PHOTOS // {String(realImages.length).padStart(2, "0")}
+                  </span>
+                </button>
+              )}
+            </section>
+          )}
 
           {/* Size */}
           {!isArchived && hasSizes && (

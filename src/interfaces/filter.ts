@@ -17,6 +17,8 @@ export interface FilterOptions {
   priceRange: [number, number];
   category: "apparel" | "footwear" | "accessories" | null;
   stockStatus: ("in_stock" | "pre_order")[];
+  /** DEADSTOCK = not worn (DS or not set); PRE_OWNED = VNDS / USED. */
+  condition: "ds" | "pre_owned" | null;
   /** Show sold-out (archived) objects at the end of the grid. */
   showArchived: boolean;
 }

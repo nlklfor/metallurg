@@ -8,5 +8,6 @@ export const DEFAULT_FILTERS: FilterOptions = {
   priceRange: [0, Number.POSITIVE_INFINITY],
   category: null,
   stockStatus: [],
+  condition: null,
   showArchived: true,
 };

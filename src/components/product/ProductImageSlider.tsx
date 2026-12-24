@@ -119,6 +119,7 @@ export default function ProductImageSlider({
   images,
   productName,
   isOutOfStock = false,
+  focus,
 }: ProductImageSliderProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -144,12 +145,28 @@ export default function ProductImageSlider({
     return () => el.removeEventListener("scroll", handleScroll);
   }, [handleScroll]);
 
-  const goTo = (index: number) => {
+  const goTo = useCallback((index: number) => {
     const el = scrollRef.current;
     if (!el) return;
     if (isHorizontal(el)) el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
     else el.scrollTo({ top: index * el.clientHeight, behavior: "smooth" });
-  };
+  }, []);
+
+  // Another photo set (STUDIO ↔ REAL_PHOTOS): start from its first photo.
+  // The scroll listener then sets activeIndex back to 0.
+  const setKey = images.join("|");
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ left: 0, top: 0 });
+  }, [setKey]);
+
+  // A wear note asked for one photo: scroll there once the set is in place.
+  const focusKey = focus?.key;
+  const focusIndex = focus?.index;
+  useEffect(() => {
+    if (focusKey === undefined || focusIndex === undefined) return;
+    const t = window.setTimeout(() => goTo(focusIndex), 80);
+    return () => window.clearTimeout(t);
+  }, [focusKey, focusIndex, goTo]);
 
   return (
     <>
