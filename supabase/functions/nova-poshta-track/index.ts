@@ -117,12 +117,16 @@ Deno.serve(async (req: Request) => {
     const doc = npData.data[0];
     const statusCode = String(doc.StatusCode ?? "");
 
-    const coords = doc.CityRecipient ? await geocodeCity(doc.CityRecipient) : null;
+    // 3 "Номер не знайдено" / 102: the waybill exists on our side, but Nova
+    // Poshta hasn't scanned the parcel yet (usually the first hours after it's created).
+    const noDataYet = statusCode === "3" || statusCode === "102";
+    const coords = doc.CityRecipient && !noDataYet ? await geocodeCity(doc.CityRecipient) : null;
 
     const result = {
       ttn: doc.Number,
       status_code: statusCode,
-      status: STATUS_MAP[statusCode] ?? doc.Status ?? "Unknown",
+      status: noDataYet ? "NP_NO_DATA_YET" : (STATUS_MAP[statusCode] ?? doc.Status ?? "Unknown"),
+      no_data_yet: noDataYet,
       status_raw: doc.Status,
       city_sender: doc.CitySender,
       city_recipient: doc.CityRecipient,

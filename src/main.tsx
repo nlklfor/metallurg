@@ -13,6 +13,9 @@ import "./index.css";
 import AnimatedRoutes from "./components/layout/AnimatedRoutes.tsx";
 import BottomBar from "./components/layout/BottomBar.tsx";
 import LoadoutDrawer from "./components/cart/LoadoutDrawer.tsx";
+import { initTelegramMiniApp } from "./lib/telegram";
+
+initTelegramMiniApp();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

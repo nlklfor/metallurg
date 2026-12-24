@@ -103,7 +103,7 @@ Each hook owns one page/feature's state + Supabase calls, keeping the correspond
 - **`useTrackOrder`** — POSTs an order number to the `track-order` edge function, returns the order or a not-found error.
 - **`useContact`** — contact form state + POST to `contact-form` edge function.
 - **`useRequestObject`** — REQUEST_OBJECT form state + up to 3 photos (shrunk to ≤1600 px JPEG in the browser by `utils/image.ts`, which also strips EXIF) + multipart POST to `request-object` (inserts into `object_requests`, rate limited 3/10 min, Telegram alert to the owner).
-- **`useNpTracking(ttn)`** — POSTs a Nova Poshta tracking number to the `nova-poshta-track` edge function; reducer-based state machine (`idle/loading/success/error`).
+- **`useNpTracking(ttn)`** — POSTs a Nova Poshta tracking number to the `nova-poshta-track` edge function; reducer-based state machine (`idle/loading/success/error`). Nova Poshta status 3 / 102 (waybill created, parcel not scanned yet) comes back as `no_data_yet: true` and shows `// NP_NO_DATA_YET` instead of an error.
 - **`useAllReviews`** — fetches all reviews joined with order items, merges them with the hardcoded `ARCHIVE_REVIEWS` (Instagram reviews from before the form existed), sorts by date and computes average + count client-side.
 - **`useReviewSubmission({isOpen, orderNumber})`** — asks the `submit-review` edge function whether the order already has a report, then sends the report there (multipart; photos shrunk in the browser by `utils/image.ts`). The function checks the order number, that the order is `completed` and has no report yet, sets the author and date, checks the photos by their bytes and stores them in `review-images`. Rate limited per IP plus a global cap on wrong order numbers.
 - **`useActionToast`** — not data-fetching, but centralizes the three toast variants (success/error/warning) as a fully custom-rendered `react-hot-toast` component (brand-styled card, not the default toast look).
@@ -138,6 +138,8 @@ Public views (`classified_drops`, `reviews_with_order_items`) are read-only for 
 - **Size guide (`SizeGuideModal`)** — static measurement reference modal, no data dependency.
 - **Search (`SearchModal`)** — opened from `Navbar`, debounced client-side search over the already-fetched product list.
 - **Encrypted text reveal (`ui/encrypted-text.tsx`)** — scrambles-then-reveals text character by character using `requestAnimationFrame`, triggered on scroll-into-view (`useInView` from `motion`); used for the brand wordmark across the site (landing page, navbar logo, welcome gate).
+
+**Telegram Mini App.** The bot's chat menu button `OPEN_ARCHIVE` opens the site inside Telegram. `src/lib/telegram.ts` (called once in `main.tsx`) spots Telegram's `#tgWebAppVersion=…` launch hash, removes it from the URL and sends `web_app_ready`, `web_app_expand` and black header/background colours through Telegram's event bridge (no Telegram script; the CSP allows none). The CSP's `frame-ancestors https://web.telegram.org` lets Telegram Web frame the site; nothing else can.
 
 ## 8. Tooling & process
 
